@@ -1,0 +1,162 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body {
+  font: 17px/1.3 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: #f5f8ff;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+#overlay {
+  position: relative;
+  width: 1280px;
+  height: 540px;
+  transform-origin: top left;
+  overflow: hidden;
+}
+#board, #intro { position: absolute; inset: 0; }
+#intro { pointer-events: none; }
+#board {
+  clip-path: polygon(0 19px,19px 0,calc(100% - 19px) 0,100% 19px,100% calc(100% - 19px),
+                     calc(100% - 19px) 100%,19px 100%,0 calc(100% - 19px));
+  background: linear-gradient(110deg,color-mix(in srgb,var(--sky),var(--ally) 10%),var(--sky) 50%,
+              color-mix(in srgb,var(--sky),var(--enemy) 10%));
+}
+#landscape { position: absolute; left: 0; top: 0; width: 100%; height: 128px; }
+#board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  height: 135px;
+  z-index: 1;
+  background: linear-gradient(0deg,var(--sky) 6%,transparent 41%),
+              linear-gradient(90deg,#05091ac9,transparent 24%,#030717b8 50%,transparent 76%,#05091ac9);
+}
+#board::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg,var(--ally),var(--mid) 35%,var(--accent),var(--mid) 65%,var(--enemy));
+}
+header {
+  position: absolute;
+  z-index: 2;
+  width: 480px;
+  left: 400px;
+  text-align: center;
+  background: radial-gradient(ellipse at top, #050c1ac4,transparent 73%);
+}
+h1,h2 { margin: 0; }
+h1 {
+  margin-top: 6px;
+  font: 900 34px/48px "Microsoft YaHei UI",sans-serif;
+  letter-spacing: 2px;
+  text-shadow: 0 2px 6px #040917,0 0 22px #040917;
+}
+.byline {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+  font: italic 900 24px/1 Bahnschrift, "Segoe UI", sans-serif;
+  text-shadow: 0 2px 5px #000;
+}
+.byline::before, .byline::after {
+  content: "";
+  width: 102px;
+  height: 2px;
+  background: linear-gradient(90deg,transparent,var(--accent));
+}
+.byline::after { transform: scaleX(-1); }
+#kind {
+  position: absolute;
+  left: 50%;
+  top: 86px;
+  transform: translateX(-50%);
+  font: 600 13px "Microsoft YaHei UI",sans-serif;
+  color: #fff0b4;
+  background: #11152ddb;
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+#map, td, td div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 14px; position: relative; z-index: 1; }
+section { min-width: 0; }
+.ally { --team: var(--ally); --slide: -64px; }
+.enemy { --team: var(--enemy); --slide: 64px; }
+.team-head {
+  display: flex;
+  align-items: center;
+  height: 96px;
+  gap: 16px;
+  padding: 0 22px;
+  color: var(--team);
+}
+.enemy .team-head { flex-direction: row-reverse; }
+.team-head::before {
+  content: "";
+  display: block;
+  width: 43px;
+  height: 26px;
+  transform: skew(-28deg);
+  background: linear-gradient(90deg,var(--team) 23%,transparent 23% 35%,var(--team) 35% 58%,transparent 58% 70%,var(--team) 70%);
+  mask-image: linear-gradient(90deg,#0005,black);
+  filter: drop-shadow(1px 1px 4px #000);
+}
+.enemy .team-head::before { transform: scaleX(-1) skew(-28deg); }
+h2 { font-size: 30px; letter-spacing: 4px; font-style: italic; text-shadow: 0 1px 6px #040615,0 2px 16px #02051c; }
+table { width: 100%; border-spacing: 0 4px; table-layout: fixed; }
+th, td { text-align: left; padding: 0 6px; }
+th:first-child, td:first-child { width: 33%; padding-left: 19px; }
+th:nth-child(2) { width: 27%; }
+th {
+  height: 31px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #e2e7f2;
+  text-shadow: 0 1px 4px #080a14;
+}
+th:last-child { text-align: center; }
+tbody tr {
+  background: linear-gradient(105deg,color-mix(in srgb,var(--team) 10%,transparent),transparent 65%),
+              color-mix(in srgb,var(--mid) 17%,#0c1526);
+}
+tbody tr:nth-child(even) { background-color: color-mix(in srgb,var(--mid) 9%,#0b1220); }
+td { height: 74px; font-size: 18px; }
+td:first-child { box-shadow: inset 3px 0 0 var(--team); font-weight: 700; }
+td .suffix { margin-top: 3px; color: #afbdd2; font-size: 14px; font-weight: 500; }
+.self .suffix b {
+  font: 700 12px "Microsoft YaHei UI",sans-serif;
+  background: var(--team);
+  color: #071834;
+  margin-right: 7px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  vertical-align: 1px;
+}
+.heroes { color: #e4eaf8; font-size: 16px; line-height: 1.6; }
+td strong, td small { display: block; text-align: center; }
+td strong { font: 700 23px/1.15 Bahnschrift, "Segoe UI", sans-serif; }
+td small { font-size: 14px; color: #bfcde3; margin-top: 3px; }
+.ally td:nth-child(3) strong, .enemy td:nth-child(4) strong { color: var(--team); }
+td.empty strong, .heroes.empty { color: #8a9ab6 !important; }
+#board.enter { animation: open-frame 510ms 1240ms cubic-bezier(.14,.72,.15,1) backwards; }
+.enter header { animation: drop-title 450ms 1360ms cubic-bezier(.14,.72,.15,1) backwards; }
+.enter tbody tr {
+  animation: enter-row 395ms calc(1500ms + var(--row) * 78ms) cubic-bezier(.15,.75,.16,1) backwards;
+}
+@keyframes open-frame {
+  from { opacity: 0; transform: scale(.14,.025); }
+  25% { opacity: 1; transform: scale(.98,.025); }
+  100% { transform: scale(1); }
+}
+@keyframes drop-title {
+  from { opacity: 0; transform: translateY(-45px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes enter-row {
+  from { transform: translateX(var(--slide)); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
