@@ -2,6 +2,7 @@ from reader import *
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading,webbrowser,urllib.request,subprocess
+import updater
 maps=dict(zip("Cursed Hollow|Dragon Shire|Battlefield of Eternity|Tomb of the Spider Queen|Garden of Terror|Infernal Shrines|Towers of Doom|Alterac Pass|Volskaya Foundry|Sky Temple|Braxis Holdout|Lost Cavern|Silver City|Industrial District|Braxis Outpost|Hanamura Temple|Warhead Junction|Blackheart's Bay|Haunted Mines|Sandbox (Volskaya Foundry)".split('|'),"诅咒谷 巨龙镇 永恒战场 蛛后墓 恐魔园 炼狱圣坛 末日塔 奥特兰克战道 沃斯卡娅铸造厂 天空殿 布莱克西斯禁区 失落洞窟 白银城 工业园区 布莱克西斯前哨 花村寺 弹头枢纽站 黑心湾 鬼灵矿 沙盒（沃斯卡娅铸造厂）".split()))
 heroes=json.loads((BASE/'heroes.json').read_text(encoding='utf8'))
 maps.update({'Sandbox (Cursed Hollow)':'沙盒（诅咒谷）','Checkpoint: Hanamura':'检查点：花村'})
@@ -40,6 +41,7 @@ post=None
 scan_thread=None
 scan_again=False
 ready_for_watch=threading.Event()
+software=None
 
 def run_scans():
     global scan_thread, scan_again
@@ -81,6 +83,7 @@ class Handler(BaseHTTPRequestHandler):
             from chat import game_chat
             return self.send(game_chat(chat_request[1]))
         if self.path=='/status':return self.send(status.copy())
+        if self.path=='/software' and software:return self.send(software.status())
         if self.path=='/live' and watcher:return self.send(watcher.state())
         if self.path=='/obs/state':
             from live import obs_state
@@ -99,6 +102,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send((BASE/name).read_bytes(),mime)
     def do_POST(self):
         if self.headers.get('Host')!=host or self.headers.get('Origin')!=url:return self.send_error(403)
+        if self.path=='/software' and software:
+            try:
+                size=int(self.headers['Content-Length'])
+                if not 0<size<=64:raise ValueError()
+                return self.send(software.command(json.loads(self.rfile.read(size))))
+            except (ValueError,TypeError):return self.send_error(400)
         if self.path=='/scan':
             with closing(db()) as c:
                 if not configured(c):return self.send_error(409)
@@ -157,7 +166,7 @@ if __name__=='__main__':
         server=ThreadingHTTPServer(('127.0.0.1',18764),Handler)
     except OSError:
         if urllib.request.urlopen(url+'/health',timeout=3).read()==b'"storm-notebook"':
-            webbrowser.open(url)
+            if '--test' not in sys.argv:webbrowser.open(url)
             sys.exit()
         raise
     from live import Watcher
@@ -170,6 +179,14 @@ if __name__=='__main__':
         ready_for_watch.wait()
         threading.Thread(target=post.run,daemon=True).start()
         watcher.run()
+    if '--boot' in sys.argv:
+        token=sys.argv[sys.argv.index('--boot')+1]
+        if not re.fullmatch('[0-9a-f]{24}',token):raise ValueError('无效的启动标识')
+        root=updater.home(BASE)
+        updater.confirm_start(root,BASE.parent.name)
+        (updater.storage(root)/('ready-'+token)).touch(exist_ok=False)
+    software=updater.Updater()
+    if '--test' not in sys.argv:software.start()
     threading.Thread(target=start_services,daemon=True).start()
     print('风暴小本本  '+url+'\n保持此窗口运行即可自动识别加载阵容并导入赛后录像。',flush=True)
     if '--test' not in sys.argv:webbrowser.open(url)

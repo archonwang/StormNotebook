@@ -1,5 +1,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; overflow: hidden; }
+/* Some streaming clients override the page's background. Paint on independent layers. */
+#backdrop { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background-color: #0c1428; }
+[hidden] { display: none !important; }
 body {
   font: 17px/1.3 "Segoe UI", "Microsoft YaHei UI", sans-serif;
   color: #f5f8ff;
@@ -12,14 +15,16 @@ body {
   height: 540px;
   transform-origin: top left;
   overflow: hidden;
+  background-color: #0c1428;
 }
 #board, #intro { position: absolute; inset: 0; }
 #intro { pointer-events: none; }
 #board {
   clip-path: polygon(0 19px,19px 0,calc(100% - 19px) 0,100% 19px,100% calc(100% - 19px),
                      calc(100% - 19px) 100%,19px 100%,0 calc(100% - 19px));
-  background: linear-gradient(110deg,color-mix(in srgb,var(--sky),var(--ally) 10%),var(--sky) 50%,
-              color-mix(in srgb,var(--sky),var(--enemy) 10%));
+  background-color: #101932;
+  background-color: var(--sky, #101932);
+  background-image: linear-gradient(110deg,var(--ally-sky),var(--sky) 50%,var(--enemy-sky));
 }
 #landscape { position: absolute; left: 0; top: 0; width: 100%; height: 128px; }
 #board::before {
@@ -84,8 +89,8 @@ h1 {
 #map, td, td div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 14px; position: relative; z-index: 1; }
 section { min-width: 0; }
-.ally { --team: var(--ally); --slide: -64px; }
-.enemy { --team: var(--enemy); --slide: 64px; }
+.ally { --team: var(--ally); --shade: var(--ally-shade); --slide: -64px; }
+.enemy { --team: var(--enemy); --shade: var(--enemy-shade); --slide: 64px; }
 .team-head {
   display: flex;
   align-items: center;
@@ -120,10 +125,11 @@ th {
 }
 th:last-child { text-align: center; }
 tbody tr {
-  background: linear-gradient(105deg,color-mix(in srgb,var(--team) 10%,transparent),transparent 65%),
-              color-mix(in srgb,var(--mid) 17%,#0c1526);
+  background-color: #17243a;
+  background-color: var(--odd-bg, #17243a);
+  background-image: linear-gradient(105deg,var(--shade),transparent 65%);
 }
-tbody tr:nth-child(even) { background-color: color-mix(in srgb,var(--mid) 9%,#0b1220); }
+tbody tr:nth-child(even) { background-color: #101b30; background-color: var(--even-bg, #101b30); }
 td { height: 74px; font-size: 18px; }
 td:first-child { box-shadow: inset 3px 0 0 var(--team); font-weight: 700; }
 td .suffix { margin-top: 3px; color: #afbdd2; font-size: 14px; font-weight: 500; }

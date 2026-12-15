@@ -7,6 +7,7 @@ BASE=Path(__file__).resolve().parent
 sys.path[:0]=[str(BASE/'vendor'),str(BASE/'vendor/heroprotocol/versions')]
 import mpyq,protocol91756 as protocol
 from contextlib import closing
+from updater import home
 def default_folder():
     docs=Path.home()/'Documents'
     if os.name=='nt':
@@ -21,7 +22,7 @@ DOTNET=str(BASE/'dotnet/dotnet.exe') if (BASE/'dotnet/dotnet.exe').is_file() els
 status={}
 def db():
     # Keep existing local databases in place when upgrading.
-    base=BASE.parent if (BASE/'portable.flag').is_file() else BASE
+    base=home(BASE)
     path=base/'notebook.sqlite'
     if not path.is_file():
         path=base/'data'/'notebook.sqlite'

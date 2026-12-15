@@ -1,6 +1,7 @@
 'use strict';
 
 const overlay=document.getElementById('overlay');
+const backdrop=document.getElementById('backdrop');
 let lastRender='', lastOpening='', expiryTimer;
 const board=document.getElementById('board');
 const canvas=document.getElementById('intro');
@@ -8,11 +9,22 @@ const ctx=canvas.getContext('2d');
 let scene, introFrame=0;
 const clamp=value=>Math.min(1,Math.max(0,value));
 
+// Use plain RGB in embedded browsers that can't parse CSS color-mix().
+function mix(a,b,weight){
+  const rgb=[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-weight)+parseInt(b.slice(i,i+2),16)*weight));
+  return 'rgb('+rgb.join(',')+')';
+}
 function prepareMap(title){
   scene=BattleScenes.prepare(title);
   for(const key of ['ally','enemy','accent','sky','mid']){
     overlay.style.setProperty('--'+key,scene[key]);
   }
+  for(const side of ['ally','enemy']){
+    overlay.style.setProperty('--'+side+'-sky',mix(scene.sky,scene[side],.1));
+    overlay.style.setProperty('--'+side+'-shade',scene[side]+'1a');
+  }
+  overlay.style.setProperty('--odd-bg',mix('#0c1526',scene.mid,.17));
+  overlay.style.setProperty('--even-bg',mix('#0b1220',scene.mid,.09));
   const banner=document.getElementById('landscape').getContext('2d');
   BattleScenes.banner(scene,banner);
   const map=document.getElementById('map');
@@ -121,12 +133,13 @@ function playIntro(title){
 function fit(){
   if(overlay.hidden)return;
   const scale=Math.min(innerWidth/overlay.offsetWidth,innerHeight/overlay.offsetHeight);
-  overlay.style.transform='scale('+scale+')';
+  const x=(innerWidth-overlay.offsetWidth*scale)/2,y=(innerHeight-overlay.offsetHeight*scale)/2;
+  overlay.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
 }
 function clearOverlay(){
   clearTimeout(expiryTimer);
   if(!overlay.hidden)stopIntro();
-  overlay.hidden=true;
+  backdrop.hidden=overlay.hidden=true;
   lastRender='';
 }
 function element(tag,text){
@@ -195,9 +208,11 @@ function draw(data){
     const me={self:true,name:state.player,fav:'—',mapRecord:'—',overall:'—',...state.personal};
     const allies=[me,...state.rows.filter(row=>row.side==='队友')];
     const enemies=state.rows.filter(row=>row.side==='对手');
-    document.getElementById('teams').replaceChildren(team('我方',allies),team('敌方',enemies));
+    const teams=document.getElementById('teams');
+    teams.textContent='';
+    teams.append(team('我方',allies),team('敌方',enemies));
     lastRender=key;
-    overlay.hidden=false;
+    backdrop.hidden=overlay.hidden=false;
     fit();
   }
   if(opening!==lastOpening){

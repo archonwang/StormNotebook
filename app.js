@@ -44,11 +44,14 @@ function firstRun(data){
    <p class="note">${data.detected?'找到了游戏默认的录像目录，确认一下就能开始。':'选一个放着 .StormReplay 的文件夹，子文件夹也会一起读。'}</p>
    <div class="tools"><input id="initialPath" aria-label="录像文件夹" placeholder="粘贴文件夹路径"><button id="browseFirst">选择文件夹…</button></div>
    <p class="note">录像和标签都留在这台电脑上。以后想换目录，去「录像管理」就行。</p>
+   <label class="releaseChoice"><input type="checkbox" id="firstAuto" disabled>自动从 GitHub 更新小本本（可选）</label>
    <div id="initStatus" role="status"></div><progress id="initProgress" hidden></progress>
    <button id="begin" class="primary">开始导入</button>
   </div></article>`
  const path=$('initialPath'),browse=$('browseFirst'),begin=$('begin'),info=$('initStatus'),bar=$('initProgress')
  path.value=data.detected?data.root:''
+ $('firstAuto').onchange=e=>setSoftware(e.target.checked?'enable':'disable')
+ paintSoftware()
  function busy(on){path.disabled=browse.disabled=begin.disabled=on}
  browse.onclick=async()=>{
   busy(true)
@@ -194,15 +197,16 @@ function render(n){
  $('nav').innerHTML=[0,5,1,2,3,4].map(i=>'<button data-nav="'+i+'" class="'+(i===tab?'on':'')+'"><b>'+icons[i]+'</b>'+pages[i]+'</button>').join('')
  $('filters').style.display=n===3||n===4?'none':'flex'
  ;[overview,roster,historyView,report,liveView,teamView][n]()
+ paintSoftware()
 }
 async function liveView(){
  $('main').innerHTML='<article class="pad"><h2 id="liveStatus">正在检查…</h2></article><article class="pad"><div class="tools"><label>加载时自动弹出<select id="enabled">'+opt('yes','开启')+opt('no','关闭')+'</select></label><label>历史范围<select id="range">'+opt('all','合并目录账号')+opt('current','仅本局账号')+'</select></label><label>自动隐藏<select id="seconds">'+[20,45,90,0].map(n=>opt(n,n?n+' 秒':'手动隐藏')).join('')+'</select></label><label>本人识别<select style="max-width:290px" id="who">'+opt('','自动识别')+[...owners.keys()].map(id=>opt(id,name(id)+' · '+id)).join('')+'</select></label></div><div class="tools"><button class="primary" id="demo">预览上一局</button><button id="showLive">重新显示</button><button id="endLive">清除画面</button></div><p class="muted">拖动标题移动浮窗　·　Alt + Shift + H 显示或隐藏</p></article><article id="livePanel"></article>'
  const target=$('liveStatus')
- $('main').insertAdjacentHTML('afterbegin','<article class="pad"><div class="row"><h2>OBS 浏览器源</h2><small>1280 × 540　·　透明背景</small></div><div class="tools"><input id="obsAddress" aria-label="OBS 浏览器源地址" readonly><button id="copyObs">复制地址</button><a href="/obs" target="_blank" rel="noopener">打开直播画面</a></div><small>预览会同步到 OBS</small></article>')
+ $('main').insertAdjacentHTML('afterbegin','<article class="pad"><div class="row"><h2>OBS / 哔哩哔哩直播姬</h2><small>1280 × 540　·　阵容实色背景</small></div><div class="tools"><input id="obsAddress" aria-label="直播浏览器源地址" readonly><button id="copyObs">复制地址</button><a href="/obs" target="_blank" rel="noopener">打开直播画面</a></div><small>预览会同步到直播源，清除画面后自动隐藏。</small></article>')
  const obsAddress=$('obsAddress')
  obsAddress.value=location.origin+'/obs'
  $('copyObs').onclick=async()=>{
-  try{await navigator.clipboard.writeText(obsAddress.value);toast('已复制 OBS 浏览器源地址')}
+  try{await navigator.clipboard.writeText(obsAddress.value);toast('已复制直播浏览器源地址')}
   catch{obsAddress.select();toast('地址已选中，按 Ctrl + C 复制')}
  }
  $('main').insertAdjacentHTML('afterbegin','<article class="pad"><div class="row"><h2>赛后标签</h2><button class="primary" id="recentEdit">编辑最近一局标签</button></div><p><label><input type="checkbox" id="postEnabled" disabled> 赛后自动打开标签编辑窗口</label></p><p id="postStatus" class="muted"></p></article>')
@@ -560,6 +564,55 @@ async function editPost(key){
  try{await req('postgame',key);toast('正在打开赛后标签窗口，已打开时可按 Alt + Tab 切换')}
  catch{toast('请退出旧版本并重新启动工具')}
 }
+let softwareState,softwareRequest=0,softwareTimer
+function paintSoftware(){
+ const x=softwareState
+ if(!x)return
+ const failed=x.phase==='failed',ready=x.phase==='ready'
+ for(const id of ['autoUpdate','firstAuto']){
+  if($(id)){$(id).checked=x.enabled;$(id).disabled=false}
+ }
+ $('appVersion').textContent=$('buildNumber').textContent='v'+x.version
+ $('software').hidden=!(lib&&tab===3||failed||ready||x.busy)
+ $('software').classList.toggle('updateError',failed)
+ $('updateHint').hidden=!(lib&&tab===3)
+ const labels={
+  idle:x.enabled?'自动更新已开启':'已关闭自动更新，可以手动检查。',
+  checking:'正在检查新版本…',downloading:'正在下载 '+x.target+'　'+x.progress+'%',
+  installing:'正在校验并安装 '+x.target+'…',current:x.message||'已是最新版本',
+  ready:x.target+' 已安装，下次启动自动启用。现在可以继续使用当前版本。',
+  failed:x.message+'。当前版本仍可用。',cancelled:'本次更新已取消，继续使用当前版本。',
+  skipped:'已跳过 '+x.target+'，手动检查可以重新尝试。'
+ }
+ $('releaseText').textContent=labels[x.phase]||''
+ $('checkRelease').hidden=ready||x.busy
+ $('checkRelease').textContent=failed?'重试':'检查并更新'
+ $('cancelRelease').hidden=!(failed||ready||x.busy&&x.phase!=='cancelled')
+ $('cancelRelease').textContent=failed?'取消本次更新，继续使用旧版':'取消本次更新'
+ $('skipRelease').hidden=!x.target||!(failed||ready)
+ $('releaseProgress').hidden=x.phase!=='downloading'
+ $('releaseProgress').value=x.progress
+}
+async function setSoftware(action){
+ clearTimeout(softwareTimer)
+ const serial=++softwareRequest
+ try{
+  const status=await req('software',action)
+  if(serial!==softwareRequest)return
+  softwareState=status
+  paintSoftware()
+  if(action==='cancel'||action==='skip')toast($('releaseText').textContent)
+ }catch{
+  if(action){paintSoftware();toast('未能保存更新选项，请检查运行窗口。')}
+ }finally{
+  if(serial===softwareRequest)softwareTimer=setTimeout(()=>setSoftware(),softwareState?.busy?650:10000)
+ }
+}
+$('autoUpdate').onchange=e=>setSoftware(e.target.checked?'enable':'disable')
+$('checkRelease').onclick=()=>setSoftware('check')
+$('cancelRelease').onclick=()=>setSoftware('cancel')
+$('skipRelease').onclick=()=>setSoftware('skip')
+setSoftware()
 async function checkUpdates(){
  try{
   if(!lib||document.hidden)return

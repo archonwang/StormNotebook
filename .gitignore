@@ -3,11 +3,15 @@
 !/.gitignore
 !/LICENSE
 !/README.md
+!/CHANGELOG.md
 !/THIRD_PARTY.md
 !/CONTRIBUTING.md
 !/requirements.txt
 !/启动风暴小本本.cmd
 !/app.py
+!/updater.py
+!/launcher.py
+!/version.txt
 !/chat.py
 !/reader.py
 !/live.py
@@ -38,5 +42,6 @@
 !/tools/Bridge.csproj
 !/tools/release.py
 !/tools/smoke.py
+!/tools/test_updates.py
 !/tools/python.ps1
 !/tools/extract_msi.py

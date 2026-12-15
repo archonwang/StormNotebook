@@ -36,6 +36,19 @@
 .chatNick{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chatText{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px;line-height:1.6;unicode-bidi:plaintext}
 .starting aside,.starting main>header,.starting #filters{display:none}
+#software[hidden],#software [hidden]{display:none!important}
+#software{margin:0 0 18px;border-left:4px solid #6556db}
+#software.updateError{border-left-color:#cd7335}
+#software h2 small{font-weight:500;color:#727d9a;font-size:13px;margin-left:4px}
+.releaseChoice,.releaseLine,.releaseActions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.releaseChoice{font-size:14px;color:#384567;cursor:pointer}
+.releaseChoice input{width:17px;min-width:0;height:17px;accent-color:#5849ce;margin:0}
+.releaseLine{justify-content:space-between;gap:12px;margin-top:12px}
+#releaseText{color:#475374}
+.updateError #releaseText{color:#9e4918}
+#releaseProgress{display:block;width:100%;height:8px;margin-top:12px;accent-color:#5849ce}
+.starting #software{width:min(100%,680px);margin:0 auto 16px}
+.starting .releaseChoice{margin:12px 0}
 .starting main{display:grid;place-items:center;margin:0;max-width:none;min-height:100vh;background:radial-gradient(ellipse at top,#e5e3fd,transparent 65%)}
 .starting #main{width:min(600px,100%);min-width:0}
 .welcome{border:none;box-shadow:0 22px 55px #28205b1a;border-radius:21px}

@@ -1,7 +1,21 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>风暴小本本</title><link rel="stylesheet" href="style.css"></head>
-<body><aside><strong><span class="logo">✦</span>风暴小本本</strong><small>个人录像库</small><nav id="nav"></nav><footer><span>●</span> 离线运行 · 本机保存</footer></aside>
+<body><aside><strong><span class="logo">✦</span>风暴小本本</strong><small>个人录像库</small><nav id="nav"></nav><footer><span>●</span> 本机保存　<b id="buildNumber"></b></footer></aside>
 <main><header><h1 id="title">我的战绩</h1><button id="scan">↻ 扫描新录像</button></header>
 <section id="filters"><label>我的账号<select id="account"></select></label><label>对局模式<select id="mode"></select></label><label>时间范围<select id="year"></select></label><label>地图<select id="map"></select></label><button id="reset">重置</button></section>
+<article id="software" class="pad" hidden>
+  <div class="row"><h2>版本更新 <small id="appVersion"></small></h2>
+    <label class="releaseChoice"><input id="autoUpdate" type="checkbox">自动更新</label>
+  </div>
+  <p class="muted" id="updateHint">开启后，启动时和每 6 小时从 GitHub 检查正式版，自动下载并安装，下次启动生效。</p>
+  <div class="releaseLine"><div id="releaseText" role="status"></div>
+    <div class="releaseActions">
+      <button id="checkRelease" class="primary">检查并更新</button>
+      <button id="cancelRelease" hidden>取消本次更新</button>
+      <button id="skipRelease" hidden>跳过此版本</button>
+    </div>
+  </div>
+  <progress id="releaseProgress" max="100" hidden></progress>
+</article>
 <div id="main">正在读取本地数据库…</div></main>
 <dialog id="drawer"></dialog><div id="toast" role="status"></div><script src="app.js"></script></body></html>
