@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const pages=['我的战绩','玩家名册','对局记录','录像管理','对局浮窗','组队战绩'], icons=['◈','◎','☷','▤','◩','♧']
+const pages=['我的战绩','玩家名册','对局记录','录像管理','对局浮窗','组队战绩','局势直播'], icons=['◈','◎','☷','▤','◩','♧','◒']
 const recentPeriods=[['6m','近 6 个月'],['3m','近 3 个月'],['1m','近 1 个月'],['7d','近 1 星期'],['3d','近 3 天'],['1d','近 1 天']]
 let lib,names,owners,families,all,scope,players,mine,tab=0,pg={},sorts={},focusId,stack=[],timer
 const F=n=>n.toLocaleString('en-US'), pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—'
@@ -194,13 +194,174 @@ function overview(){
 }
 function render(n){
  tab=n;pg={};$('title').textContent=pages[n]
- $('nav').innerHTML=[0,5,1,2,3,4].map(i=>'<button data-nav="'+i+'" class="'+(i===tab?'on':'')+'"><b>'+icons[i]+'</b>'+pages[i]+'</button>').join('')
- $('filters').style.display=n===3||n===4?'none':'flex'
- ;[overview,roster,historyView,report,liveView,teamView][n]()
+ $('nav').innerHTML=[0,5,1,2,3,4,6].map(i=>'<button data-nav="'+i+'" class="'+(i===tab?'on':'')+'"><b>'+icons[i]+'</b>'+pages[i]+'</button>').join('')
+ $('filters').style.display=n===3||n===4||n===6?'none':'flex'
+ ;[overview,roster,historyView,report,liveView,teamView,situationView][n]()
  paintSoftware()
 }
+const recapSection=`<article class="pad recapSettings">
+ <section>
+  <h2>终局回顾</h2>
+  <fieldset id="recapFields" disabled>
+   <div class="recapDuration">
+    <label for="recapSeconds">保留时间</label>
+    <input id="recapSeconds" type="number" min="0" step="1" required inputmode="numeric">
+    <span>秒</span><small>填 0 跳过回顾</small>
+   </div>
+   <div class="recapLegend">展示数据</div>
+   <div id="recapOptions"></div>
+   <small id="recapHint"></small>
+   <div class="recapActions">
+    <button id="saveRecap" class="primary">保存设置</button>
+    <button id="resetRecap">恢复默认</button>
+    <small id="recapNotice" role="status">正在读取设置…</small>
+   </div>
+  </fieldset>
+ </section>
+ <section class="recapDemo">
+  <div class="row"><b>测试预览</b><small id="recapState"></small></div>
+  <div class="recapCanvas"><iframe id="recapPlayer" title="局势直播测试预览" src="about:blank"></iframe></div>
+  <small class="previewTip">点击预览或测试，会同步到 OBS 和直播姬。</small>
+  <div class="recapActions">
+   <button id="testRecap" disabled>预览终局</button><button id="testFull" disabled>测试全程</button><button id="stopRecap" disabled>清屏</button>
+  </div>
+ </section>
+</article>`
+window.addEventListener('message',event=>{
+ const player=$('recapPlayer')
+ if(!player||event.origin!==location.origin||event.source!==player.contentWindow||event.data?.type!=='recap-status')return
+ $('recapState').textContent=event.data.phase
+})
+async function recapEditor(){
+ const fields=$('recapFields'),notice=$('recapNotice'),player=$('recapPlayer')
+ const seconds=$('recapSeconds'),options=$('recapOptions'),save=$('saveRecap')
+ const test=$('testRecap'),full=$('testFull'),stop=$('stopRecap'),hint=$('recapHint')
+ let ready=false,stored,defaults,maximum
+ function read(){
+  const metrics=Array.from(options.querySelectorAll('input:checked'),el=>el.value)
+  if(!metrics.length||!seconds.validity.valid)return null
+  return {seconds:seconds.valueAsNumber,metrics}
+ }
+ function set(value){
+  seconds.value=value.seconds
+  for(const cb of options.querySelectorAll('input'))cb.checked=value.metrics.includes(cb.value)
+ }
+ function play(action){
+  const settings=read()
+  if(!ready||!player.isConnected||(!settings&&action!=='stop'))return
+  player.contentWindow.postMessage({type:'recap-test',settings,action},location.origin)
+ }
+ async function broadcast(action){
+  const settings=read()
+  if(!ready||(!settings&&action!=='stop'))return
+  test.disabled=full.disabled=stop.disabled=true
+  try{
+   const command=action==='stop'?{action}:{action,settings}
+   const result=await req('situation/preview',command)
+   if(!fields.isConnected)return
+   if(result.error){toast(result.error);return}
+   if(action==='stop')play('stop')
+   $('recapState').textContent=action==='stop'?'已清除测试':'正在同步直播源…'
+  }catch{toast('测试指令发送失败，请检查小本本是否在运行')}
+  finally{
+   const draft=read()
+   test.disabled=!draft||!draft.seconds
+   full.disabled=!draft
+   stop.disabled=false
+  }
+ }
+ function refresh(){
+  const draft=read(),changed=JSON.stringify(draft)!==JSON.stringify(stored)
+  const pages=draft?Math.ceil(draft.metrics.length/3):0
+  save.disabled=!draft||!changed
+  test.disabled=!ready||!draft||!draft.seconds
+  full.disabled=!ready||!draft
+  stop.disabled=!ready
+  notice.classList.toggle('invalid',!draft)
+  if(!draft){
+   notice.textContent=seconds.validity.valid?'至少选一项':'请输入 0 到 '+maximum+' 的整数'
+   hint.textContent=''
+   play('stop')
+   return
+  }
+  hint.textContent=!draft.seconds?'终局后直接清屏。':pages>1?
+    '共 '+pages+' 页，依次播放，总计 '+draft.seconds+' 秒。':'最多同屏显示 3 项，多选时自动分页。'
+  notice.textContent=changed?'尚未保存':''
+  play('still')
+ }
+ try{
+  const data=await req('situation/recap')
+  if(!fields.isConnected)return
+  stored=data.settings;defaults=data.defaults;seconds.max=maximum=data.maxSeconds
+  const labels=Object.entries(data.labels)
+  const group=(list)=>'<div>'+list.map(([key,title])=>'<label><input type="checkbox" value="'+E(key)+'">'+E(title)+'</label>').join('')+'</div>'
+  options.innerHTML=group(labels.slice(0,3))+group(labels.slice(3))
+  set(stored);fields.disabled=false
+  options.onchange=seconds.oninput=refresh
+  $('resetRecap').onclick=()=>{set(defaults);refresh()}
+  test.onclick=()=>broadcast('end')
+  full.onclick=()=>broadcast('full')
+  stop.onclick=()=>broadcast('stop')
+  player.onload=()=>{
+   if(!player.isConnected)return
+   ready=true;refresh()
+  }
+  player.src='/situation/preview'
+  refresh()
+  save.onclick=async()=>{
+   const draft=read()
+   if(!draft)return
+   fields.disabled=true;notice.textContent='正在保存…'
+   try{
+    stored=await req('situation/recap',draft)
+    if(!fields.isConnected)return
+    set(stored);save.disabled=true;notice.textContent='已保存，下次终局生效'
+   }catch{notice.textContent='保存失败，请重试'}
+   finally{fields.disabled=false}
+  }
+ }catch{
+  notice.textContent='设置读取失败，请重新打开局势直播'
+ }
+}
+function situationView(){
+ const entries=[['overlay','OBS / 哔哩哔哩直播姬','浏览器源　·　352 × 240','打开直播画面'],['analysis','局势实时监控','实时走势、机会结算、事件记录和全部时点','打开完整分析']]
+ $('main').innerHTML='<article class="pad broadcastHead"><div><h2>局势直播</h2><span id="situationStatus" role="status">读取状态中…</span></div><label class="switchLabel"><span id="switchText">开启直播</span><input type="checkbox" role="switch" aria-label="开启局势直播" id="situationToggle" disabled></label></article>'+
+  '<div class="sourcePair">'+entries.map(([page,title,hint,action])=>'<article class="pad broadcastCard"><h2>'+title+'</h2><small>'+hint+'</small><div class="tools"><input readonly id="source-'+page+'" aria-label="'+title+'地址" value="'+E(location.origin+'/situation/'+page)+'"><button data-copy="'+page+'">复制地址</button><a target="_blank" rel="noopener" href="/situation/'+page+'">'+action+' ↗</a></div></article>').join('')+
+  '</div>'+recapSection
+ recapEditor()
+ for(const btn of document.querySelectorAll('[data-copy]'))btn.onclick=async()=>{
+  const field=$('source-'+btn.dataset.copy)
+  try{await navigator.clipboard.writeText(field.value);toast('已复制地址')}
+  catch{field.select();toast('按 Ctrl + C 复制地址')}
+ }
+ const toggle=$('situationToggle')
+ let serial=0
+ async function update(value){
+  const n=++serial
+  if(value!==undefined)toggle.disabled=true
+  try{
+   const state=await req(value===undefined?'situation/state':'situation',value)
+   if(n!==serial||!toggle.isConnected)return
+   toggle.checked=state.enabled
+   $('switchText').textContent=state.enabled?'已开启':'已关闭'
+   $('situationStatus').textContent=state.preview?'测试中 · 已同步到直播源':state.state==='live'?state.map+'　·　'+[Math.floor(state.sec/60),state.sec%60].map(x=>String(x).padStart(2,'0')).join(':')+'　·　正在更新':state.label
+  }catch{
+   if(n===serial&&toggle.isConnected){
+    if(value!==undefined)toggle.checked=!value
+    $('situationStatus').textContent='连接失败，请检查小本本是否在运行'
+   }
+  }finally{if(n===serial)toggle.disabled=false}
+ }
+ toggle.onchange=()=>update(toggle.checked)
+ async function refresh(){
+  if(!toggle.isConnected)return
+  if(!toggle.disabled||!serial)await update()
+  if(toggle.isConnected)setTimeout(refresh,2000)
+ }
+ refresh()
+}
 async function liveView(){
- $('main').innerHTML='<article class="pad"><h2 id="liveStatus">正在检查…</h2></article><article class="pad"><div class="tools"><label>加载时自动弹出<select id="enabled">'+opt('yes','开启')+opt('no','关闭')+'</select></label><label>历史范围<select id="range">'+opt('all','合并目录账号')+opt('current','仅本局账号')+'</select></label><label>自动隐藏<select id="seconds">'+[20,45,90,0].map(n=>opt(n,n?n+' 秒':'手动隐藏')).join('')+'</select></label><label>本人识别<select style="max-width:290px" id="who">'+opt('','自动识别')+[...owners.keys()].map(id=>opt(id,name(id)+' · '+id)).join('')+'</select></label></div><div class="tools"><button class="primary" id="demo">预览上一局</button><button id="showLive">重新显示</button><button id="endLive">清除画面</button></div><p class="muted">拖动标题移动浮窗　·　Alt + Shift + H 显示或隐藏</p></article><article id="livePanel"></article>'
+ $('main').innerHTML='<article class="pad"><h2 id="liveStatus">正在检查…</h2></article><article class="pad"><div class="tools"><label>加载时自动弹出<select id="enabled">'+opt('yes','开启')+opt('no','关闭')+'</select></label><label>历史范围<select id="range">'+opt('all','合并目录账号')+opt('current','仅本局账号')+'</select></label><label>自动隐藏<select id="seconds">'+[20,30,45,90,0].map(n=>opt(n,n?n+' 秒':'手动隐藏')).join('')+'</select></label><label>本人识别<select style="max-width:290px" id="who">'+opt('','自动识别')+[...owners.keys()].map(id=>opt(id,name(id)+' · '+id)).join('')+'</select></label></div><div class="tools"><button class="primary" id="demo">预览上一局</button><button id="showLive">重新显示</button><button id="endLive">清除画面</button></div><p class="muted">拖动标题移动浮窗　·　Alt + Shift + H 显示或隐藏</p></article><article id="livePanel"></article>'
  const target=$('liveStatus')
  $('main').insertAdjacentHTML('afterbegin','<article class="pad"><div class="row"><h2>OBS / 哔哩哔哩直播姬</h2><small>1280 × 540　·　阵容实色背景</small></div><div class="tools"><input id="obsAddress" aria-label="直播浏览器源地址" readonly><button id="copyObs">复制地址</button><a href="/obs" target="_blank" rel="noopener">打开直播画面</a></div><small>预览会同步到直播源，清除画面后自动隐藏。</small></article>')
  const obsAddress=$('obsAddress')
@@ -430,8 +591,13 @@ function gameView(g){
    p[0]?link(p[0],p[1]):E(p[1])+'（电脑）',E(p[2]),relation(g,p),!p[0]?'—':p[5]==null?'未知':p[5]>0?'组 '+p[5]:'—',tag(p[0])]))+'</article>'
  }).join('')+'</div><article id="chatPanel" aria-label="聊天记录"></article></div>'+
  '<p class="note">'+g.sources.map(r=>E(r[1])).join('<br>')+'</p>'
+ const actions=document.createElement('div')
+ actions.className='reviewActions'
+ actions.innerHTML='<button class="primary" id="analyzeGame">分析该局 ↗</button>'
+ document.querySelector('.gameSummary').appendChild(actions)
+ $('analyzeGame').onclick=()=>window.open('/game/'+encodeURIComponent(g.id)+'/analysis','_blank','noopener')
  if(g.valid&&perspective(g,'')){
-  document.querySelector('.gameSummary').insertAdjacentHTML('beforeend','<button id="editGame" class="primary">批量编辑本局标签</button>')
+  actions.insertAdjacentHTML('beforeend','<button id="editGame">批量编辑本局标签</button>')
   $('editGame').onclick=()=>{editPost(g.id);$('drawer').close()}
  }
  const body=document.querySelector('.gameBody')

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>风暴小本本 · 局势直播</title>
+<style>
+#recap,#intro{position:absolute;inset:0;width:100%;height:100%;background:#0d1420}
+#stage #intro,#stage #recap,#stage #board{display:none}
+#stage[data-mode="intro"] #intro,#stage[data-mode="recap"] #recap,#stage[data-mode="live"] #board{display:block}
+#stage[data-mode="intro"]{animation:entry .38s cubic-bezier(.18,.78,.2,1) both}
+#stage[data-mode="live"] #board{animation:settle .32s ease-out both}
+#stage[data-mode="recap"] #recap{animation:settle .42s ease-out both}
+#intro text,#recap text{fill:#e7eef9;font-size:13px;font-weight:600}
+#intro .start-map{font-size:22px;font-weight:700;letter-spacing:1.5px;text-anchor:middle}
+#intro .start-title{font-size:13px;letter-spacing:5px;text-anchor:middle;fill:#b7c9de}
+#intro .start-logo{transform-box:fill-box;transform-origin:center;animation:emblem .8s cubic-bezier(.14,.74,.24,1) both}
+#intro .start-name{animation:rise .46s .22s ease-out both}
+#intro .split{transform-box:fill-box;transform-origin:left center;animation:divide .72s .09s ease-out both}
+#intro .wedge{animation:glide .84s cubic-bezier(.15,.75,.3,1) both}
+#recap .title{font-size:14px}
+#recap .time{font:12px "Bahnschrift","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;fill:#acbcd0}
+#recap .last{font:600 14px "Bahnschrift","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#recap .blue{fill:var(--blue)}
+#recap .red{fill:var(--red)}
+#recap .trace{animation:trace var(--trace-ms,1.1s) ease-out both}
+#recap .layer{stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#late{position:absolute;right:0;top:0;padding:0 5px;font:11px/15px "Microsoft YaHei",sans-serif;background:#111c2c;color:#ffde9e}
+#late:empty,#stage:not([data-mode="live"]) #late{display:none}
+@keyframes entry{0%{clip-path:inset(49.8% 50%)}38%{clip-path:inset(49% 0)}100%{clip-path:inset(0)}}
+@keyframes emblem{from{transform:rotate(-114deg) scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes rise{from{transform:translateY(9px);opacity:0}to{transform:none;opacity:1}}
+@keyframes divide{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes glide{from{transform:translateX(-68px);opacity:0}to{transform:none;opacity:1}}
+@keyframes settle{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes trace{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){#stage,#stage *{animation:none!important}}
+
+</style>
+</head>
+<body>
+<main id="stage" hidden data-mode="idle">
+ <svg id="intro" viewBox="0 0 352 240" role="img" aria-label="对局开始">
+   <defs>
+     <g id="entrySide">
+       <g class="wedge">
+        <path fill="currentColor" opacity=".075" d="M0 0H123L44 120 123 240H0Z"/>
+        <path fill="currentColor" opacity=".13" d="M0 0H70L0 108ZM0 132L70 240H0Z"/>
+        <path fill="none" stroke="currentColor" opacity=".55" stroke-width="1.2" d="M0 56L42 120 0 184"/>
+       </g>
+       <path class="split" fill="currentColor" d="M0 119h102l8 2H0Z"/>
+     </g>
+   </defs>
+   <use href="#entrySide" color="#55c7ff"/>
+   <use href="#entrySide" color="#ff727b" transform="translate(352 0) scale(-1 1)"/>
+   <g transform="translate(176 79) scale(1.86)"><g class="start-logo"><use href="#stamp"/></g></g>
+   <g class="start-name">
+    <text x="176.75" y="145" class="start-map" id="mapTitle"></text>
+    <text x="178.5" y="173" class="start-title">对局开始</text>
+   </g>
+ </svg>
+ <span id="late"></span>
+ <svg id="recap" viewBox="0 0 352 240" role="img" aria-label="全局回顾"></svg>
+</main>
+<script src="/situation/poll.js"></script>
+<script src="/situation/widget.js"></script>
+<script src="/situation/overlay.js"></script>
+</body>
+</html>

@@ -6,7 +6,7 @@ from reader import BASE, DOTNET, db, dump, mpyq
 
 DLL=BASE/'vendor/HeroesDecode/tools/net10.0/any/Lobby.dll'
 TEMP=Path(os.environ.get('TEMP',''))/'Heroes of the Storm'
-DEFAULT=dict(enabled=True,seconds=45,scope='all',me='')
+DEFAULT=dict(enabled=True,seconds=30,scope='all',me='')
 TOON=re.compile(r'[1-9]\d*-Hero-\d+-[1-9]\d*')
 
 def decode(raw):
@@ -112,15 +112,28 @@ def obs_state(panel):
     return {'opening':panel.get('opening'), 'overlay':{'map':panel['map'],'player':panel['player'],'preview':panel['preview'],
                        'scope':panel['scope'],'personal':own,'rows':rows},'remainingMs':remaining}
 
+def load_config():
+    # Migrate the old default once. A later explicit selection of 45 seconds
+    # must survive restarts, including starts from the automatic updater.
+    with closing(db()) as c, c:
+        c.execute('BEGIN IMMEDIATE')
+        saved=c.execute("SELECT value FROM settings WHERE id='live'").fetchone()
+        config=json.loads(saved[0]) if saved else DEFAULT.copy()
+        migrated=c.execute("SELECT 1 FROM settings WHERE id='live_hide_30_migrated'").fetchone()
+        if not migrated:
+            if saved and config.get('seconds')==45:
+                config['seconds']=30
+                c.execute("UPDATE settings SET value=? WHERE id='live'",(dump(config),))
+            c.execute("INSERT INTO settings VALUES ('live_hide_30_migrated','1')")
+        return config
+
 class Watcher:
     def __init__(self,library,maps,scan_new):
         self.library=library
         self.maps=maps
         self.scan_new=scan_new
         self.commands=queue.Queue()
-        with closing(db()) as c:
-            r=c.execute("select value from settings where id='live'").fetchone()
-        self.config=json.loads(r[0]) if r else DEFAULT.copy()
+        self.config=load_config()
         self.proc=None
         self.last=None
         self.panel=None
@@ -130,7 +143,7 @@ class Watcher:
         self.directory=TEMP
 
     def configure(self,c):
-        if (set(c)!=set(DEFAULT) or type(c['enabled'])!=bool or c['seconds'] not in (0,20,45,90)
+        if (set(c)!=set(DEFAULT) or type(c['enabled'])!=bool or type(c['seconds']) is not int or c['seconds'] not in (0,20,30,45,90)
             or c['scope'] not in ('all','current') or (c['me'] and not TOON.fullmatch(c['me']))):
             raise ValueError()
         with closing(db()) as con:

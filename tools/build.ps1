@@ -23,3 +23,5 @@ $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if ($LASTEXITCODE) {throw 'Overlay build failed'}
 & $PythonExe -E -B -X utf8 tools/smoke.py
 if ($LASTEXITCODE) {throw 'Smoke test failed'}
+& $PythonExe -E -B -X utf8 tools/test_situation.py
+if ($LASTEXITCODE) {throw 'Situation tests failed'}

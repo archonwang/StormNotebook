@@ -10,6 +10,10 @@
 | [Heroes.StormReplayParser 2.5.0](https://github.com/HeroesToolChest/Heroes.StormReplayParser) | 解析加载阵容、聊天 | licenses/Heroes.StormReplayParser.txt |
 | [Heroes.MpqTool 1.5.0](https://github.com/HeroesToolChest/Heroes.MpqTool) | 解析库的 MPQ 支持 | licenses/Heroes.MpqTool.txt |
 | [HeroesDecode 1.7.0](https://github.com/HeroesToolChest/HeroesDecode) | 早期版本解析库的来源，本版直接从 NuGet 构建，保留原目录名和声明 | licenses/HeroesDecode.txt |
+| [NumPy 2.3.5](https://github.com/numpy/numpy) | 局势计算和决策树推理，包含随轮子分发的库 | licenses/numpy.txt |
+| [LightGBM](https://github.com/microsoft/LightGBM) | 训练时使用，成品包只带导出的模型，由本地代码推理 | licenses/LightGBM.txt |
+
+Windows 版移除了 NumPy 配置里构建机器的临时路径，保留了版本和依赖说明。
 
 Windows 成品包还带了以下运行组件。源码包不带这些二进制文件。
 

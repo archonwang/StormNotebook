@@ -28,7 +28,14 @@ HOSTS = {'api.github.com', 'github.com', 'release-assets.githubusercontent.com',
          'objects.githubusercontent.com', 'github-releases.githubusercontent.com'}
 REQUIRED = {'portable.flag', 'version.txt', 'app.py', 'reader.py', 'live.py', 'postgame.py',
             'updater.py', 'runtime/python.exe', 'index.html', 'app.js', 'style.css',
-            'obs.html', 'obs.css', 'obs.js', 'Overlay.exe', 'dotnet/dotnet.exe'}
+            'obs.html', 'obs.css', 'obs.js', 'Overlay.exe', 'dotnet/dotnet.exe',
+            'situation/service.py', 'situation/stream.py', 'situation/core/engine.py',
+            'situation/analysis.html', 'situation/analysis.js', 'situation/overlay.html',
+            'situation/overlay.js', 'situation/widget.html', 'situation/widget.js', 'situation/poll.js',
+            'situation/model/rules.json', 'situation/model/create.txt', 'situation/model/convert.txt',
+            'situation/model/more45_push.txt', 'situation/model/more45_broad.txt',
+            'situation/model/travel.txt', 'situation/model/surv.npy', 'situation/model/surv_new.npy',
+            'runtime/Lib/site-packages/numpy/__init__.py'}
 
 
 class InvalidUpdate(Exception):

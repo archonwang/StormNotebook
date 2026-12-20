@@ -65,3 +65,41 @@
  .gameBody:not(.showChat) #chatPanel,.gameBody.showChat .lineup{display:none}
  #chatPanel{position:static;max-height:max(360px,calc(100vh - 258px))}
 }
+
+.reviewActions,.switchLabel{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.broadcastHead{display:flex;align-items:center;justify-content:space-between;gap:24px;background:linear-gradient(110deg,#1c2646,#393376);color:white;border:0}
+.broadcastHead h2{color:white;margin-bottom:4px}.broadcastHead #situationStatus{color:#d1dcff;font-size:13px}
+.switchLabel{color:white;font-weight:600;cursor:pointer;flex-wrap:nowrap}
+.switchLabel input{appearance:none;flex:none;width:46px;height:26px;padding:3px;border:none;border-radius:16px;background:#73799b;cursor:pointer;margin:0}
+.switchLabel input:checked{background:#36b795}.switchLabel input:focus-visible{outline:2px solid white;outline-offset:3px}
+.switchLabel input:after{content:"";display:block;width:20px;height:20px;border-radius:50%;background:white;transition:transform .16s}
+.switchLabel input:checked:after{transform:translateX(20px)}.switchLabel input:disabled{opacity:.65}
+.broadcastCard .tools input{flex:1;min-width:min(100%,345px);font:14px Consolas,monospace;color:#27395b;background:#f6f8fc}
+.broadcastCard h2{margin-bottom:4px}.broadcastCard .tools{margin:16px 0 0}
+.broadcastCard a{font-weight:600;color:#5442bd;text-decoration:none;padding:7px}.broadcastCard a:hover{text-decoration:underline}
+@media(max-height:645px){aside{overflow-y:auto}aside small{margin-top:12px}nav button{padding-top:7px;padding-bottom:7px}aside footer{position:static;margin-top:15px}}
+@media(prefers-reduced-motion:reduce){.switchLabel input:after{transition:none}}
+
+.sourcePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.sourcePair .broadcastCard .tools{margin-top:10px}
+.sourcePair .tools input{flex:1 0 100%;width:100%;min-width:0;font-size:13px}
+.recapSettings{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:20px 30px;align-items:center}
+.recapSettings fieldset{min-width:0;border:0;padding:0;margin:0}
+.recapDuration,.recapActions,.recapSettings label,.recapSettings #recapOptions>div{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.recapDuration{margin:19px 0}
+.recapDuration label,.recapLegend{color:#344263;font-weight:600;font-size:14px}
+.recapDuration input{width:88px;text-align:center;padding-right:3px}
+.recapDuration small{margin-left:4px}
+#recapOptions>div{gap:10px 16px;margin-top:10px}
+#recapOptions label{cursor:pointer;gap:6px;font-size:14px;color:#303c5a}
+#recapOptions input{width:16px;height:16px;margin:0;accent-color:#5849ce;cursor:pointer}
+#recapHint{display:block;min-height:21px;margin:12px 0 17px}
+#recapNotice.invalid{color:#af3343}
+.recapDemo{width:100%;max-width:352px;justify-self:center}
+.recapDemo b{font-size:15px}.previewTip{display:block;margin:0 0 8px;color:#5e557d}
+.recapCanvas{background:repeating-conic-gradient(#e5e9f2 0 25%,#f6f8fc 25% 50%) 0 0/22px 22px;margin:9px 0 11px;border-radius:6px;overflow:hidden}
+.recapCanvas iframe{display:block;border:0;width:100%;aspect-ratio:352/240}
+.recapDemo button{flex:1;font-size:13px;padding:6px;white-space:nowrap}
+.recapDemo button:first-child{background:#f1efff;color:#5243c4;border-color:#d6d1fb}
+@media(max-width:1030px){.recapSettings{grid-template-columns:1fr 320px;gap:18px}.sourcePair{display:block}}
+@media(max-width:890px){.recapSettings{grid-template-columns:1fr}.recapDemo{justify-self:start}}

@@ -3,6 +3,11 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading,webbrowser,urllib.request,subprocess
 import updater
+from situation import service as situation
+monitor=None
+SITUATION_ASSETS={f'/situation/{name}':(name+'.html','text/html') for name in ('overlay','analysis','widget')}
+SITUATION_ASSETS['/situation/preview']=SITUATION_ASSETS['/situation/overlay']
+SITUATION_ASSETS.update({f'/situation/{name}.js':(name+'.js','text/javascript') for name in ('overlay','analysis','widget','poll')})
 maps=dict(zip("Cursed Hollow|Dragon Shire|Battlefield of Eternity|Tomb of the Spider Queen|Garden of Terror|Infernal Shrines|Towers of Doom|Alterac Pass|Volskaya Foundry|Sky Temple|Braxis Holdout|Lost Cavern|Silver City|Industrial District|Braxis Outpost|Hanamura Temple|Warhead Junction|Blackheart's Bay|Haunted Mines|Sandbox (Volskaya Foundry)".split('|'),"诅咒谷 巨龙镇 永恒战场 蛛后墓 恐魔园 炼狱圣坛 末日塔 奥特兰克战道 沃斯卡娅铸造厂 天空殿 布莱克西斯禁区 失落洞窟 白银城 工业园区 布莱克西斯前哨 花村寺 弹头枢纽站 黑心湾 鬼灵矿 沙盒（沃斯卡娅铸造厂）".split()))
 heroes=json.loads((BASE/'heroes.json').read_text(encoding='utf8'))
 maps.update({'Sandbox (Cursed Hollow)':'沙盒（诅咒谷）','Checkpoint: Hanamura':'检查点：花村'})
@@ -71,12 +76,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type',kind+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+        ancestors="'self'" if self.path in ('/situation/widget','/situation/preview') else "'none'"
+        self.send_header('Content-Security-Policy',f"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors {ancestors}; base-uri 'none'")
+        self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Length',str(len(data)))
         self.end_headers()
         self.wfile.write(data)
     def do_GET(self):
         if self.headers.get('Host')!=host:return self.send_error(403)
+        path=self.path.partition('?')[0]
+        if path in SITUATION_ASSETS:
+            name,kind=SITUATION_ASSETS[path]
+            return self.send((BASE/'situation'/name).read_bytes(),kind)
+        if monitor and path=='/situation/recap':return self.send(monitor.recap_settings())
+        if monitor and path=='/situation/state':return self.send(monitor.state())
+        if monitor and path=='/situation/data':return self.send(monitor.snapshot[1])
+        review=re.fullmatch(r'/game/([0-9a-f]{24})/(analysis|scores)',path)
+        if review:
+            if review[2]=='analysis':return self.send((BASE/'situation/analysis.html').read_bytes(),'text/html')
+            return self.send(situation.review(review[1]))
         if self.path=='/library':return self.send(library())
         chat_request=re.fullmatch(r'/game/([0-9a-f]{24})/chat',self.path)
         if chat_request:
@@ -102,6 +120,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send((BASE/name).read_bytes(),mime)
     def do_POST(self):
         if self.headers.get('Host')!=host or self.headers.get('Origin')!=url:return self.send_error(403)
+        if monitor and self.path in ('/situation','/situation/recap','/situation/preview'):
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=(16 if self.path=='/situation' else 512):raise ValueError()
+                configure={'/situation':monitor.configure, '/situation/recap':monitor.configure_recap,
+                           '/situation/preview':monitor.preview_command}[self.path]
+                return self.send(configure(json.loads(self.rfile.read(size))))
+            except (ValueError,TypeError):return self.send_error(400)
         if self.path=='/software' and software:
             try:
                 size=int(self.headers['Content-Length'])
@@ -161,6 +187,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(conflicts)
             except (ValueError,TypeError):return self.send_error(400)
         return self.send_error(404)
+class LegacySource(BaseHTTPRequestHandler):
+    """Keep existing OBS URLs working without a second launcher or model."""
+    def log_message(self,*args):pass
+    def do_GET(self):
+        if self.headers.get('Host') not in ('127.0.0.1:18647','localhost:18647'):
+            return self.send_error(403)
+        path=self.path.partition('?')[0]
+        if path=='/':path='/analysis'
+        if path not in ('/overlay','/analysis'):return self.send_error(404)
+        self.send_response(302)
+        self.send_header('Location',url+'/situation'+path)
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+
 if __name__=='__main__':
     try:
         server=ThreadingHTTPServer(('127.0.0.1',18764),Handler)
@@ -171,6 +211,14 @@ if __name__=='__main__':
         raise
     from live import Watcher
     from postgame import Postgame
+    monitor=situation.Monitor()
+    threading.Thread(target=monitor.run,daemon=True,name='situation-monitor').start()
+    try:
+        compat=ThreadingHTTPServer(('127.0.0.1',18647),LegacySource)
+    except OSError:
+        print('旧直播地址被占用，请使用「局势直播」中的新地址。',flush=True)
+    else:
+        threading.Thread(target=compat.serve_forever,daemon=True,name='legacy-source').start()
     watcher=Watcher(library,maps,lambda:start_scan(True))
     post=Postgame(library,lambda uid:watcher.commands.put(('finished',uid)))
     with closing(db()) as c:

@@ -45,3 +45,14 @@
 !/tools/test_updates.py
 !/tools/python.ps1
 !/tools/extract_msi.py
+!/situation/
+!/situation/*.html
+!/situation/*.js
+!/situation/*.py
+!/situation/core/
+!/situation/core/*.py
+!/situation/model/
+!/situation/model/*.json
+!/situation/model/*.txt
+!/situation/model/*.npy
+!/tools/test_situation.py
