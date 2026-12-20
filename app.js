@@ -13,7 +13,11 @@ function bucket(m,k){if(!m.has(k))m.set(k,stat());return m.get(k)}
 const opt=(v,t)=>'<option value="'+E(v)+'">'+E(t)+'</option>'
 function options(id,rows){let v=$(id).value;$(id).innerHTML=rows.map(([a,b])=>opt(a,b)).join('');if(rows.some(r=>r[0]===v))$(id).value=v}
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
-async function req(path,body){const r=await fetch('/'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)});if(!r.ok)throw Error(r.status);return r.json()}
+async function req(path,body){
+ const r=await fetch('/'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)})
+ if(!r.ok)throw Object.assign(Error(r.status),{status:r.status})
+ return r.json()
+}
 const name=id=>names.get(id)?.label||id
 const link=(id,label)=>'<button class="link" data-player="'+E(id)+'">'+E(label||name(id))+'</button>'
 const tag=id=>(lib.tags[id]||'').split(/[,，\n]/).map(t=>t.trim()).filter(Boolean).map(t=>'<span class="pill" title="'+E(t)+'">'+E(t)+'</span>').join('')
@@ -47,12 +51,18 @@ function firstRun(data){
    <label class="releaseChoice"><input type="checkbox" id="firstAuto" disabled>自动从 GitHub 更新小本本（可选）</label>
    <div id="initStatus" role="status"></div><progress id="initProgress" hidden></progress>
    <button id="begin" class="primary">开始导入</button>
+   <div class="welcomeMerge">
+    <div><b>用过旧版小本本？</b><span>直接带回战绩、标签和设置，无需先扫录像。</span></div>
+    <button id="mergeFirst">合并旧版数据</button>
+   </div>
   </div></article>`
  const path=$('initialPath'),browse=$('browseFirst'),begin=$('begin'),info=$('initStatus'),bar=$('initProgress')
  path.value=data.detected?data.root:''
  $('firstAuto').onchange=e=>setSoftware(e.target.checked?'enable':'disable')
  paintSoftware()
- function busy(on){path.disabled=browse.disabled=begin.disabled=on}
+ const merge=$('mergeFirst')
+ merge.onclick=openMerge
+ function busy(on){path.disabled=browse.disabled=begin.disabled=merge.disabled=on}
  browse.onclick=async()=>{
   busy(true)
   try{
@@ -87,6 +97,15 @@ function firstRun(data){
 }
 async function loadLibrary(background=false){
  const data=await req('library')
+ const m=data.migration
+ if(m){
+  $('migrationLocation').hidden=false
+  $('installFolder').value=m.directory
+  $('databaseName').textContent=m.atRoot?'notebook.sqlite':'data\\notebook.sqlite'
+  $('copyData').textContent=m.atRoot
+    ?'复制旧版启动脚本旁的 notebook.sqlite 和同目录中可能存在的 notebook.sqlite-wal、notebook.sqlite-shm，放到新版启动脚本旁。'
+    :'复制旧版整个 data 文件夹，放到新版启动脚本旁。复制后应为 data\\notebook.sqlite。'
+ }
  if(data.configured===false){firstRun(data);return}
  document.body.classList.remove('starting')
  if(background&&($('drawer').open||document.activeElement?.matches('input,select')))return
@@ -327,7 +346,8 @@ function situationView(){
  const entries=[['overlay','OBS / 哔哩哔哩直播姬','浏览器源　·　352 × 240','打开直播画面'],['analysis','局势实时监控','实时走势、机会结算、事件记录和全部时点','打开完整分析']]
  $('main').innerHTML='<article class="pad broadcastHead"><div><h2>局势直播</h2><span id="situationStatus" role="status">读取状态中…</span></div><label class="switchLabel"><span id="switchText">开启直播</span><input type="checkbox" role="switch" aria-label="开启局势直播" id="situationToggle" disabled></label></article>'+
   '<div class="sourcePair">'+entries.map(([page,title,hint,action])=>'<article class="pad broadcastCard"><h2>'+title+'</h2><small>'+hint+'</small><div class="tools"><input readonly id="source-'+page+'" aria-label="'+title+'地址" value="'+E(location.origin+'/situation/'+page)+'"><button data-copy="'+page+'">复制地址</button><a target="_blank" rel="noopener" href="/situation/'+page+'">'+action+' ↗</a></div></article>').join('')+
-  '</div>'+recapSection
+  '</div>'+briefSection+recapSection
+ mountBrief()
  recapEditor()
  for(const btn of document.querySelectorAll('[data-copy]'))btn.onclick=async()=>{
   const field=$('source-'+btn.dataset.copy)
@@ -359,6 +379,83 @@ function situationView(){
   if(toggle.isConnected)setTimeout(refresh,2000)
  }
  refresh()
+}
+const briefSection=`<article class="pad briefCard">
+  <div class="row">
+   <h2>局中简报</h2>
+   <label class="releaseChoice"><input id="briefEnabled" type="checkbox" disabled>启用快捷键</label>
+  </div>
+  <p>在游戏画面上方查看局势、双方等级、存活人数和终局威胁。再按一次刷新并重新计时。</p>
+  <div class="tools">
+   <label>快捷键<select id="briefKey" disabled><option>读取中…</option></select></label>
+   <label>显示时长<select id="briefSeconds" disabled><option>读取中…</option></select></label>
+   <button class="primary" id="briefDemo" disabled>预览简报</button>
+   <button id="briefRetry" hidden>重试注册</button>
+   <span id="briefStatus" role="status">正在检查快捷键…</span>
+  </div>
+  <small>直播关闭时也能使用。简报预览只在本机显示，分数随游戏分批更新。独占全屏看不到时可改用无边框窗口。</small>
+ </article>`
+function mountBrief(){
+ const enabled=$('briefEnabled'),key=$('briefKey'),seconds=$('briefSeconds'),status=$('briefStatus')
+ const demo=$('briefDemo'),retry=$('briefRetry')
+ let timer,serial=0,last,disconnected=false
+ const value=()=>({enabled:enabled.checked,key:+key.value,seconds:+seconds.value})
+ function paint(result){
+  const {config:c,state}=result
+  if(!last){
+   key.innerHTML=result.keys.map(n=>opt(n,'Ctrl + F'+n)).join('')
+   seconds.innerHTML=result.durations.map(n=>opt(n,n+' 秒')).join('')
+  }
+  enabled.checked=c.enabled
+  key.value=c.key
+  seconds.value=c.seconds
+  last=result
+  disconnected=false
+  enabled.disabled=false
+  key.disabled=seconds.disabled=!c.enabled
+  demo.disabled=state!=='ready'
+  retry.hidden=!['failed','conflict'].includes(state)
+  retry.textContent='重试注册'
+  retry.disabled=false
+  status.classList.toggle('problem',!retry.hidden)
+  const hotkey='Ctrl + F'+c.key
+  status.textContent=({
+   off:'快捷键已关闭。',
+   starting:'正在注册 '+hotkey+'…',
+   ready:hotkey+' 已就绪　·　显示 '+c.seconds+' 秒后自动收起',
+   conflict:hotkey+' 注册失败，可能已被占用。请选择其他组合或重试。',
+   failed:'简报浮窗未启动，请确认新版已完整解压，再点重试。'
+  })[state]||'正在检查…'
+ }
+ async function syncBrief(body){
+  clearTimeout(timer)
+  const id=++serial
+  if(body!==undefined)enabled.disabled=key.disabled=seconds.disabled=demo.disabled=retry.disabled=true
+  try{
+   const r=await req('brief',body)
+   if(id!==serial||!status.isConnected)return
+   if(r.error){toast(r.error);if(last)paint(last);return}
+   paint(r)
+  }catch(err){
+   if(id!==serial||!status.isConnected)return
+   if(last)paint(last)
+   else key.options[0].textContent=seconds.options[0].textContent='未连接'
+   disconnected=true
+   enabled.disabled=key.disabled=seconds.disabled=demo.disabled=true
+   retry.hidden=retry.disabled=false
+   retry.textContent='重新连接'
+   status.classList.add('problem')
+   status.textContent=err.status===404
+    ?'当前后台不支持局中简报。请关闭所有小本本运行窗口，启动新版后重新连接。'
+    :'无法连接小本本。请确认运行窗口已打开，再点「重新连接」。'
+  }finally{
+   if(id===serial&&status.isConnected)timer=setTimeout(()=>{if(status.isConnected)syncBrief()},!disconnected&&last?.state==='starting'?400:3500)
+  }
+ }
+ enabled.onchange=key.onchange=seconds.onchange=()=>syncBrief(value())
+ retry.onclick=()=>syncBrief(disconnected?undefined:value())
+ demo.onclick=()=>syncBrief('preview')
+ syncBrief()
 }
 async function liveView(){
  $('main').innerHTML='<article class="pad"><h2 id="liveStatus">正在检查…</h2></article><article class="pad"><div class="tools"><label>加载时自动弹出<select id="enabled">'+opt('yes','开启')+opt('no','关闭')+'</select></label><label>历史范围<select id="range">'+opt('all','合并目录账号')+opt('current','仅本局账号')+'</select></label><label>自动隐藏<select id="seconds">'+[20,30,45,90,0].map(n=>opt(n,n?n+' 秒':'手动隐藏')).join('')+'</select></label><label>本人识别<select style="max-width:290px" id="who">'+opt('','自动识别')+[...owners.keys()].map(id=>opt(id,name(id)+' · '+id)).join('')+'</select></label></div><div class="tools"><button class="primary" id="demo">预览上一局</button><button id="showLive">重新显示</button><button id="endLive">清除画面</button></div><p class="muted">拖动标题移动浮窗　·　Alt + Shift + H 显示或隐藏</p></article><article id="livePanel"></article>'
@@ -778,10 +875,107 @@ $('autoUpdate').onchange=e=>setSoftware(e.target.checked?'enable':'disable')
 $('checkRelease').onclick=()=>setSoftware('check')
 $('cancelRelease').onclick=()=>setSoftware('cancel')
 $('skipRelease').onclick=()=>setSoftware('skip')
+function openMerge(){
+ const dialog=$('mergeDialog'),path=$('oldFolder'),pick=$('pickOld'),go=$('mergeGo'),cancel=$('mergeCancel')
+ const status=$('mergeStatus'),summary=$('mergeSummary'),info=$('mergeInfo')
+ const labels={replay_folder:'录像目录',live:'赛前浮窗',post_popup:'赛后弹窗',situation_live:'局势直播',situation_recap:'终局回顾',brief:'局中简报'}
+ let token='',done=false,busy=false,needsFolder=false
+ function reset(message=''){
+  token=''
+  summary.hidden=true
+  go.hidden=false
+  go.textContent='预览数据'
+  status.className=message?'problem':''
+  status.textContent=message
+ }
+ function working(on){
+  busy=path.disabled=pick.disabled=go.disabled=cancel.disabled=on
+ }
+ function line(text,cls=''){
+  const p=document.createElement('p')
+  p.textContent=text;p.className=cls;info.append(p)
+ }
+ function show(r){
+  summary.hidden=false
+  $('mergeCounts').innerHTML=[[r.games,'新增对局'],[r.tags,'更新玩家标签'],[r.settings.length,'补充设置']]
+   .map(([n,label])=>'<div><b>'+F(n)+'</b>'+label+'</div>').join('')
+  info.replaceChildren()
+  if(!done)line('旧库　'+r.source,'location')
+  if(r.changed){
+   line('纳入 '+F(r.files)+' 份录像记录，同一局只计一次。'+(r.combined?'合并 '+F(r.combined)+' 位玩家的新旧标签。':''))
+   if(r.settings.length)line('沿用旧版的'+r.settings.map(k=>labels[k]).join('、')+'。')
+   if(r.settings.includes('replay_folder'))line('录像目录　'+r.folder,'location')
+   if(!done)line('确认后先备份当前数据库，再合并。当前设置优先，同一玩家的不同标签会合并。')
+  }
+  if(r.conflicts)line(F(r.conflicts)+' 份同路径录像对应不同对局，保留当前记录。','warning')
+  if(r.tooLong)line(F(r.tooLong)+' 位玩家的标签合并后会超过 500 字，保留当前内容。请到旧版核对。','warning')
+  if(r.skipped)line('跳过 '+F(r.skipped)+' 条读取失败或格式不兼容的记录。','warning')
+  if(r.needsFolder)line('录像目录不可用。请另行选择原录像所在的文件夹，战绩和标签仍可保留。','warning')
+  if(r.backup)line('合并前备份　'+r.backup,'location')
+  if(r.restart)line('数据已保存，请重启新版以应用设置。','warning')
+ }
+ async function run(browse=false){
+  if(busy)return
+  if(done){
+   dialog.close()
+   if(needsFolder&&lib){render(3);$('folderPath').focus()}
+   return
+  }
+  working(true)
+  try{
+   if(browse){
+    const value=await req('migration/pick',{})
+    if(value?.error){reset(value.error);return}
+    if(!value)return
+    path.value=value
+    reset()
+   }
+   const folder=path.value.trim()
+   if(!folder){reset('请先选择旧版本文件夹。');return}
+   status.className=''
+   status.textContent=token?'正在备份并合并，请保持运行窗口开启…':'正在检查旧版数据…'
+   const r=await req(token?'migration/merge':'migration/preview',{folder,token})
+   if(r.error){reset(r.error);return}
+   token=r.token||''
+   done=!!r.backup
+   needsFolder=r.needsFolder
+   show(r)
+   if(done){
+    status.className='done'
+    status.textContent='合并完成，旧版数据已保留。'
+    $('mergeSource').hidden=$('mergeHelp').hidden=cancel.hidden=true
+    try{await loadLibrary()}catch{line('已合并，请刷新页面查看。','warning')}
+    go.textContent=needsFolder?'选择录像目录':'完成'
+   }else{
+    status.textContent=r.changed?'请核对本次合并内容':'没有可新增的数据，当前库保持不变。'
+    go.textContent='确认合并'
+    go.hidden=!r.changed
+   }
+  }catch{reset(token?'连接中断，请刷新页面核对合并结果。':'无法读取旧库，请检查运行窗口，或粘贴文件夹路径。')}
+  finally{working(false)}
+ }
+ path.value=''
+ $('mergeSource').hidden=$('mergeHelp').hidden=cancel.hidden=false
+ $('mergeHelp').open=false
+ reset()
+ path.oninput=()=>reset()
+ path.onkeydown=e=>{if(e.key==='Enter'&&!token)run()}
+ pick.onclick=()=>run(true)
+ go.onclick=()=>run()
+ cancel.onclick=()=>dialog.close()
+ dialog.oncancel=e=>{if(busy)e.preventDefault()}
+ dialog.showModal()
+}
+$('mergeFromLibrary').onclick=openMerge
+$('copyInstall').onclick=async()=>{
+ const path=$('installFolder')
+ try{await navigator.clipboard.writeText(path.value);toast('已复制启动目录，粘贴到文件资源管理器地址栏即可打开')}
+ catch{path.select();toast('请按 Ctrl + C 复制目录')}
+}
 setSoftware()
 async function checkUpdates(){
  try{
-  if(!lib||document.hidden)return
+  if(!lib||document.hidden||$('mergeDialog').open)return
   let x=await req('updates')
   if($('postStatus'))$('postStatus').textContent=x.message
   const editingFolder=$('folderPath')&&($('folderPath').value!==lib.root||$('chooseFolder').disabled)

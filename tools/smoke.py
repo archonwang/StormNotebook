@@ -1,6 +1,7 @@
 """Run with a temporary database. Never walk a real user's Accounts folder."""
 import contextlib
 import pathlib
+import shutil
 import sys
 import tempfile
 
@@ -10,6 +11,43 @@ import reader
 import app
 import chat
 import live
+
+
+def check_migration():
+    # All installs and replay paths are disposable, including the update slot.
+    with tempfile.TemporaryDirectory() as temp:
+        root = pathlib.Path(temp)
+        old = root / '旧版'
+        reader.BASE = old / '.updates' / 'v1.1.1-123456789abc' / 'program'
+        reader.BASE.mkdir(parents=True)
+        (reader.BASE / 'portable.flag').touch()
+        reader.ROOT = root
+        reader.set_replay_folder(str(old))
+        with contextlib.closing(reader.db()) as c, c:
+            c.execute("INSERT INTO tags VALUES ('example','开团果断')")
+            c.execute("INSERT INTO settings VALUES ('situation_live','1')")
+            payload = reader.dump(['2026-01-01 10:00:00','Battlefield of Eternity',50001,[],1])
+            c.execute("INSERT INTO files VALUES ('demo','1','','game',?,'')", (payload,))
+        assert app.library()['migration'] == dict(directory=str(old), atRoot=False)
+        new = root / '新 版'
+        reader.BASE = new / 'program'
+        reader.BASE.mkdir(parents=True)
+        (reader.BASE / 'portable.flag').touch()
+        shutil.copytree(old / 'data', new / 'data')
+        for legacy in (False, True):
+            if legacy:
+                shutil.copy2(old / 'data/notebook.sqlite', new / 'notebook.sqlite')
+                with contextlib.closing(reader.db()) as c, c:
+                    c.execute("UPDATE tags SET value='旧目录优先'")
+            library = app.library()
+            assert library['migration'] == dict(directory=str(new), atRoot=legacy)
+            assert library['tags']['example'] == ('旧目录优先' if legacy else '开团果断')
+            assert library['games'][0]['id'] == 'game'
+            assert library['root'] == str(old.resolve())
+            with contextlib.closing(reader.db()) as c:
+                assert c.execute("SELECT value FROM settings WHERE id='situation_live'").fetchone() == ('1',)
+        assert not (new / '.updates').exists()
+    print('OK: manual migration, legacy database and active update location')
 
 
 def check():
@@ -42,3 +80,4 @@ def check():
 
 if __name__ == '__main__':
     check()
+    check_migration()

@@ -14,11 +14,11 @@ OUT = ROOT / 'release' / ('v' + VERSION)
 ENGINE = ROOT / '.build/python'
 BRIDGE = 'vendor/HeroesDecode/tools/net10.0/any'
 PROGRAM = """
-    app.py reader.py live.py chat.py postgame.py choose_folder.py tag_editor.py updater.py launcher.py version.txt
+    app.py reader.py migration.py live.py chat.py postgame.py choose_folder.py tag_editor.py updater.py launcher.py version.txt
     index.html app.js style.css heroes.json obs.html obs.js obs-scenes.js obs-tracks.js obs.css
 """.split()
 PROGRAM += ['situation/'+n for n in '''
-    __init__.py service.py stream.py analysis.html analysis.js overlay.html overlay.js widget.html widget.js poll.js
+    __init__.py service.py stream.py brief.py analysis.html analysis.js overlay.html overlay.js widget.html widget.js poll.js
     model/rules.json model/create.txt model/convert.txt model/travel.txt model/more45_broad.txt
     model/more45_push.txt model/surv.npy model/surv_new.npy
 '''.split()]
@@ -30,13 +30,14 @@ NOTICES = ['licenses/' + name + '.txt' for name in (
 COMMON = ['LICENSE', 'THIRD_PARTY.md', 'CHANGELOG.md', '启动风暴小本本.cmd', 'docs/使用指南.md', *NOTICES]
 # Only reviewed captures made with fictional data can enter the source archive.
 PREVIEWS = {
+    'docs/brief.png': 'bac1b057412e619cbcd450717f0179c098a39a80b108e3d5f2d625789b3ab456',
     'docs/pregame.jpg': 'db026533d95d55cc902dd4b8af44176cf550d14125d50ef33e04cc376ac8cf62',
     'docs/broadcast.jpg': 'e0c98051ed7c5df7d379ac39fb2768768ca51c2423ff465ed8937ba0ff88e18e',
 }
 SOURCE = COMMON + PROGRAM + list(PREVIEWS) + """
     .gitignore requirements.txt README.md CONTRIBUTING.md
     Chat.cs Lobby.cs Overlay.cs build_obs_tracks.py tools/build.ps1 tools/Bridge.csproj
-    tools/smoke.py tools/test_updates.py tools/test_situation.py tools/release.py tools/python.ps1 tools/extract_msi.py
+    tools/smoke.py tools/test_migration.py tools/test_updates.py tools/test_situation.py tools/test_brief.py tools/release.py tools/python.ps1 tools/extract_msi.py
 """.split()
 START = f"""风暴小本本  v{VERSION}  |  Windows x64
 
@@ -46,13 +47,18 @@ START = f"""风暴小本本  v{VERSION}  |  Windows x64
 浏览器没打开就自己访问 http://127.0.0.1:18764/ 。
 
 从旧版手动升级
-保存标签，关掉标签编辑器和旧版黑色窗口。把新版解压到新文件夹。
-把旧版 data 整个复制到新启动脚本旁边，再双击新脚本。旧目录先留作备份。
+GitHub 下载不便时，也可以从夸克网盘下载 Windows 压缩包。
+https://pan.quark.cn/s/69faf75e49cb
+新版解压到空目录。保存标签，关掉标签编辑器和旧版黑色窗口，保留旧目录。
+从新版启动，点「合并旧版数据」，选旧版启动脚本所在的文件夹，核对预览后点「确认合并」。
+已进入主界面，可在「录像管理 → 版本更新」找到入口。新版会先备份，再合并。
+只有自动合并不可用时，再按「手动更新与数据迁移.txt」向全新空目录手动复制。切勿覆盖已有数据。
 
 平时用
 黑色窗口最小化就行。只关网页，后台还会继续跑。要退出就关掉黑色窗口。
 「录像管理 → 版本更新」能看版本号。自动更新默认关闭，开启后新版下次启动生效。
 赛前阵容去「对局浮窗」，局中分数去「局势直播」。想回看就点「对局记录 → 查看 → 分析该局」。详细步骤看「使用指南.txt」，这次的改动看 CHANGELOG.md。
+游戏中按 Ctrl + F8 看 5 秒局势简报，再按刷新。到「局势直播 → 局中简报」更换按键和时长。无需开启直播。
 分享给朋友请发原压缩包，自己用过的文件夹里有个人记录。
 
 Copyright (c) 2026 Storm Notebook contributors
@@ -79,14 +85,27 @@ def inference_tree(data):
     return b'\n'.join(line for line in body.splitlines() if line.partition(b'=')[0] in fields) + b'\nend of trees\n'
 
 
+def guide_text(doc):
+    doc = re.sub(r'\[([^\]]+)\]\((https?://[^)]+)\)', r'\1（\2）', doc)
+    return re.sub(r'(?m)^#{1,2} ', '', doc.replace('**', '')).encode('utf-8-sig')
+
+
+def migration_note(doc):
+    heading = '## 手动更新与数据迁移'
+    _, found, body = doc.partition(heading)
+    if not found or '\n## ' not in body:
+        raise ValueError('Missing manual migration section in the user guide')
+    return guide_text('# 风暴小本本 · ' + heading[3:] + body.split('\n## ', 1)[0].rstrip() + '\n')
+
+
 def windows():
     result = files(COMMON)
     result['先看这里.txt'] = START.encode('utf-8-sig')
     doc = result.pop('docs/使用指南.md').read_text(encoding='utf8')
     result['CHANGELOG.md'] = result['CHANGELOG.md'].read_bytes().replace(
         'docs/使用指南.md'.encode(), '使用指南.txt'.encode())
-    doc = re.sub(r'\[([^\]]+)\]\((https?://[^)]+)\)', r'\1（\2）', doc)
-    result['使用指南.txt'] = re.sub(r'(?m)^#{1,2} ', '', doc.replace('**', '')).encode('utf-8-sig')
+    result['使用指南.txt'] = guide_text(doc)
+    result['手动更新与数据迁移.txt'] = migration_note(doc)
     app = files(PROGRAM + ['Overlay.exe', 'vendor/mpyq.py', 'vendor/six.py'])
     app['portable.flag'] = b'StormNotebook'
     for name in ('Chat.dll','Lobby.dll','Heroes.StormReplayParser.dll','Heroes.MpqTool.dll'):
@@ -192,7 +211,9 @@ def archive(kind, entries):
 
 if __name__=='__main__':
     OUT.mkdir(parents=True,exist_ok=True)
-    archives=[archive('source',files(SOURCE)),archive('windows-x64',windows())]
+    portable=windows()
+    archives=[archive('source',files(SOURCE)),archive('windows-x64',portable)]
     (OUT/'SHA256SUMS.txt').write_text(''.join(
         hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in archives),encoding='ascii')
     (OUT/'使用指南.md').write_bytes((ROOT/'docs/使用指南.md').read_bytes())
+    (OUT/'手动更新与数据迁移.txt').write_bytes(portable['手动更新与数据迁移.txt'])

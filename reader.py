@@ -20,13 +20,18 @@ def default_folder():
 ROOT=default_folder()
 DOTNET=str(BASE/'dotnet/dotnet.exe') if (BASE/'dotnet/dotnet.exe').is_file() else 'dotnet'
 status={}
-def db():
-    # Keep existing local databases in place when upgrading.
-    base=home(BASE)
+def database_in(base):
     path=base/'notebook.sqlite'
-    if not path.is_file():
-        path=base/'data'/'notebook.sqlite'
-        path.parent.mkdir(exist_ok=True)
+    return path if path.is_file() else base/'data'/'notebook.sqlite'
+
+def database_paths():
+    # The launcher directory stays the same even when running an update slot.
+    base=home(BASE)
+    return base,database_in(base)
+
+def db():
+    _,path=database_paths()
+    path.parent.mkdir(exist_ok=True)
     c=sqlite3.connect(path,timeout=30)
     c.executescript("""PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, stamp TEXT, owner TEXT, uid TEXT, payload TEXT, error TEXT);

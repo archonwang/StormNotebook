@@ -25,3 +25,5 @@ if ($LASTEXITCODE) {throw 'Overlay build failed'}
 if ($LASTEXITCODE) {throw 'Smoke test failed'}
 & $PythonExe -E -B -X utf8 tools/test_situation.py
 if ($LASTEXITCODE) {throw 'Situation tests failed'}
+& $PythonExe -E -B -X utf8 tools/test_brief.py
+if ($LASTEXITCODE) {throw 'Brief tests failed'}

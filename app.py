@@ -1,10 +1,14 @@
 from reader import *
 from contextlib import closing
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import threading,webbrowser,urllib.request,subprocess
+import socket,threading,webbrowser,subprocess
 import updater
+import migration
 from situation import service as situation
+from situation.brief import Controller as BriefController
 monitor=None
+briefing=None
 SITUATION_ASSETS={f'/situation/{name}':(name+'.html','text/html') for name in ('overlay','analysis','widget')}
 SITUATION_ASSETS['/situation/preview']=SITUATION_ASSETS['/situation/overlay']
 SITUATION_ASSETS.update({f'/situation/{name}.js':(name+'.js','text/javascript') for name in ('overlay','analysis','widget','poll')})
@@ -35,7 +39,9 @@ def library():
             sources.append([owner,path])
             g['sources']=sources
             if not prev or (valid,date)>(prev['valid'],prev['date']): games[uid]=g
+    install,database=database_paths()
     return dict(games=sorted(games.values(),key=lambda x:x['date'],reverse=True),tags=tags,errors=errors,total=total,
+                migration=dict(directory=str(install),atRoot=database.parent==install),
                 root=folder,revision=revision,configured=ready,detected=not ready and Path(folder).is_dir())
 
 host='127.0.0.1:18764'
@@ -69,6 +75,58 @@ def start_scan(wait=False,repeat=False):
         scan_thread=t=threading.Thread(target=run_scans,daemon=True)
         t.start()
     if wait:t.join(timeout=2)
+
+def merge_library(folder, token):
+    # Serialize the commit with scan startup. SQLite protects edits made by
+    # the separate tag editor or the postgame watcher.
+    with lock:
+        if scan_thread is not None:
+            raise ValueError('正在扫描录像，等扫描结束后再合并。')
+        result=migration.merge(folder,token)
+    if 'backup' in result:
+        try:
+            keys=result['settings']
+            if watcher and 'live' in keys:
+                from live import load_config
+                watcher.config=load_config()
+                watcher.commands.put('config')
+            if monitor and ('situation_live' in keys or 'situation_recap' in keys):
+                monitor.reload_preferences()
+            if briefing and 'brief' in keys:
+                briefing.reload()
+            with closing(db()) as c:
+                if post and 'post_popup' in keys:
+                    post.enabled=c.execute("SELECT value FROM settings WHERE id='post_popup'").fetchone()==('1',)
+                if configured(c):ready_for_watch.set()
+        except (sqlite3.Error,ValueError,OSError):
+            result['restart']=True
+    return result
+
+class LocalServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets two listeners share the same address.
+    allow_reuse_address = os.name != 'nt'
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def existing_instance():
+    """Only reuse a local notebook that supports the current settings page."""
+    try:
+        with closing(HTTPConnection(host, timeout=3)) as client:
+            client.request('GET', '/health')
+            health = client.getresponse()
+            if health.status != 200 or health.read(64) != b'"storm-notebook"':
+                return None
+            client.request('GET', '/brief')
+            return 'ready' if client.getresponse().status == 200 else 'outdated'
+    except (OSError, HTTPException):
+        return None
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def send(self,x,kind='application/json'):
@@ -95,6 +153,7 @@ class Handler(BaseHTTPRequestHandler):
         if review:
             if review[2]=='analysis':return self.send((BASE/'situation/analysis.html').read_bytes(),'text/html')
             return self.send(situation.review(review[1]))
+        if self.path=='/brief' and briefing:return self.send(briefing.status())
         if self.path=='/library':return self.send(library())
         chat_request=re.fullmatch(r'/game/([0-9a-f]{24})/chat',self.path)
         if chat_request:
@@ -120,6 +179,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send((BASE/name).read_bytes(),mime)
     def do_POST(self):
         if self.headers.get('Host')!=host or self.headers.get('Origin')!=url:return self.send_error(403)
+        if self.path=='/brief' and briefing:
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=256:raise ValueError()
+                return self.send(briefing.command(json.loads(self.rfile.read(size))))
+            except (ValueError,TypeError):return self.send_error(400)
+            except sqlite3.Error:return self.send({'error':'简报设置保存失败，请重试'})
         if monitor and self.path in ('/situation','/situation/recap','/situation/preview'):
             try:
                 size=int(self.headers.get('Content-Length','0'))
@@ -139,9 +205,30 @@ class Handler(BaseHTTPRequestHandler):
                 if not configured(c):return self.send_error(409)
             start_scan()
             return self.send(True)
-        if self.path=='/folder/pick':
+        if self.path in ('/migration/preview','/migration/merge'):
             try:
-                result=subprocess.run([sys.executable,'-E',str(BASE/'choose_folder.py'),str(replay_folder())],
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=32768:raise ValueError('路径长度无效。')
+                data=json.loads(self.rfile.read(size))
+                if not isinstance(data,dict):raise ValueError('请选择旧版本文件夹。')
+                token=None
+                if self.path=='/migration/merge':
+                    token=data.get('token')
+                    if not isinstance(token,str) or not re.fullmatch('[a-f0-9]{64}',token):
+                        raise ValueError('请先预览旧版数据。')
+                result=merge_library(data.get('folder'),token)
+            except (TypeError,ValueError) as e:
+                result={'error':str(e)}
+            except sqlite3.Error:
+                result={'error':'无法读取或写入数据库。请关闭旧版和标签编辑器，确认数据库完整、磁盘空间充足。'}
+            except OSError:
+                result={'error':'读写失败，请检查目录权限、可用空间和旧版文件是否完整。'}
+            return self.send(result)
+        if self.path in ('/folder/pick','/migration/pick'):
+            try:
+                args=([str(database_paths()[0].parent),'--migration'] if self.path=='/migration/pick'
+                      else [str(replay_folder())])
+                result=subprocess.run([sys.executable,'-E',str(BASE/'choose_folder.py'),*args],
                                       capture_output=True,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
                 return self.send(result.stdout.decode('utf-8'))
             except (OSError,subprocess.SubprocessError):
@@ -203,18 +290,23 @@ class LegacySource(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     try:
-        server=ThreadingHTTPServer(('127.0.0.1',18764),Handler)
+        server=LocalServer(('127.0.0.1',18764),Handler)
     except OSError:
-        if urllib.request.urlopen(url+'/health',timeout=3).read()==b'"storm-notebook"':
+        running=existing_instance()
+        if running=='ready':
             if '--test' not in sys.argv:webbrowser.open(url)
             sys.exit()
+        if running=='outdated':
+            print('旧版小本本仍在运行，无法使用局中简报。请关闭所有小本本运行窗口，再双击新版的「启动风暴小本本.cmd」。',flush=True)
+            sys.exit(1)
         raise
     from live import Watcher
     from postgame import Postgame
     monitor=situation.Monitor()
+    briefing=BriefController(monitor)
     threading.Thread(target=monitor.run,daemon=True,name='situation-monitor').start()
     try:
-        compat=ThreadingHTTPServer(('127.0.0.1',18647),LegacySource)
+        compat=LocalServer(('127.0.0.1',18647),LegacySource)
     except OSError:
         print('旧直播地址被占用，请使用「局势直播」中的新地址。',flush=True)
     else:
@@ -234,8 +326,11 @@ if __name__=='__main__':
         updater.confirm_start(root,BASE.parent.name)
         (updater.storage(root)/('ready-'+token)).touch(exist_ok=False)
     software=updater.Updater()
-    if '--test' not in sys.argv:software.start()
+    if '--test' not in sys.argv:
+        software.start()
+        briefing.start()
     threading.Thread(target=start_services,daemon=True).start()
     print('风暴小本本  '+url+'\n保持此窗口运行即可自动识别加载阵容并导入赛后录像。',flush=True)
     if '--test' not in sys.argv:webbrowser.open(url)
-    server.serve_forever()
+    try:server.serve_forever()
+    finally:briefing.close()

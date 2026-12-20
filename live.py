@@ -112,6 +112,14 @@ def obs_state(panel):
     return {'opening':panel.get('opening'), 'overlay':{'map':panel['map'],'player':panel['player'],'preview':panel['preview'],
                        'scope':panel['scope'],'personal':own,'rows':rows},'remainingMs':remaining}
 
+def validate_config(c):
+    if (not isinstance(c,dict) or set(c)!=set(DEFAULT) or type(c['enabled'])!=bool
+        or type(c['seconds']) is not int or c['seconds'] not in (0,20,30,45,90)
+        or c['scope'] not in ('all','current') or not isinstance(c['me'],str)
+        or (c['me'] and not TOON.fullmatch(c['me']))):
+        raise ValueError('浮窗设置无效')
+    return c
+
 def load_config():
     # Migrate the old default once. A later explicit selection of 45 seconds
     # must survive restarts, including starts from the automatic updater.
@@ -143,9 +151,7 @@ class Watcher:
         self.directory=TEMP
 
     def configure(self,c):
-        if (set(c)!=set(DEFAULT) or type(c['enabled'])!=bool or type(c['seconds']) is not int or c['seconds'] not in (0,20,30,45,90)
-            or c['scope'] not in ('all','current') or (c['me'] and not TOON.fullmatch(c['me']))):
-            raise ValueError()
+        validate_config(c)
         with closing(db()) as con:
             con.execute("INSERT OR REPLACE INTO settings VALUES ('live',?)",(dump(c),))
             con.commit()

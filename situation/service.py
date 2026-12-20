@@ -259,7 +259,9 @@ class Monitor:
         self.changed = threading.Event()
         self.generation = 0
         self.enabled = bool(row and row[0] == "1")
+        self.local = False
         self.snapshot = idle(self.enabled)
+        self._latest = self.snapshot
 
     @staticmethod
     def _match_on_air(status, now):
@@ -317,16 +319,37 @@ class Monitor:
 
     def _publish(self, pair, generation):
         with self.lock:
-            if not self.enabled or self.generation != generation:
+            if not (self.enabled or self.local) or self.generation != generation:
                 return
             status, payload = pair
             # A saved change applies to the next finish. Do not re-open a completed
             # match or restart an on-air timer when settings change or OBS reloads.
             if status["state"] == "ended":
                 status = dict(status, recap=self.recap)
-            if self._match_on_air(status, time.time()):
-                self.preview = None
-            self.snapshot = status, payload
+            self._latest = status, payload
+            if self.enabled:
+                if self._match_on_air(status, time.time()):
+                    self.preview = None
+                self.snapshot = self._latest
+
+    def local_snapshot(self):
+        with self.lock:
+            return self._latest
+
+    def _update_watch(self, was_active):
+        # Both outputs consume a single tracker. Toggling one must not reset
+        # the other one's game, clock or partial event buffer.
+        active = self.enabled or self.local
+        if active != was_active:
+            self.generation += 1
+            self._latest = idle(active)
+            self.changed.set()
+
+    def set_local(self, value):
+        with self.lock:
+            was_active = self.enabled or self.local
+            self.local = value
+            self._update_watch(was_active)
 
     def configure(self, value):
         if type(value) is not bool:
@@ -336,19 +359,27 @@ class Monitor:
                 c.execute(
                     "INSERT OR REPLACE INTO settings VALUES ('situation_live',?)", ("1" if value else "0",)
                 )
-            if self.enabled != value:
-                self.preview = None
-                self.enabled = value
-                self.generation += 1
-                self.snapshot = idle(value)
-                self.changed.set()
+            self._set_enabled(value)
             return self.snapshot[0]
+
+    def _set_enabled(self, value):
+        if self.enabled != value:
+            was_active = self.enabled or self.local
+            self.preview = None
+            self.enabled = value
+            self._update_watch(was_active)
+            self.snapshot = self._latest if value else idle(False)
+
+    def reload_preferences(self):
+        with self.lock, closing(reader.db()) as c:
+            self.recap = load_recap(c)
+            self._set_enabled(c.execute("SELECT value FROM settings WHERE id='situation_live'").fetchone() == ('1',))
 
     def run(self):
         while True:
             with self.lock:
                 self.changed.clear()
-                generation, enabled = self.generation, self.enabled
+                generation, enabled = self.generation, self.enabled or self.local
             if not enabled:
                 self.changed.wait()
                 continue

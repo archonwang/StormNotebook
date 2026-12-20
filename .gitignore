@@ -14,6 +14,7 @@
 !/version.txt
 !/chat.py
 !/reader.py
+!/migration.py
 !/live.py
 !/postgame.py
 !/tag_editor.py
@@ -35,6 +36,7 @@
 !/docs/使用指南.md
 !/docs/pregame.jpg
 !/docs/broadcast.jpg
+!/docs/brief.png
 !/licenses/
 !/licenses/*.txt
 !/tools/
@@ -43,6 +45,7 @@
 !/tools/release.py
 !/tools/smoke.py
 !/tools/test_updates.py
+!/tools/test_migration.py
 !/tools/python.ps1
 !/tools/extract_msi.py
 !/situation/
@@ -56,3 +59,4 @@
 !/situation/model/*.txt
 !/situation/model/*.npy
 !/tools/test_situation.py
+!/tools/test_brief.py

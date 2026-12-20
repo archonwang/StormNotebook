@@ -14,6 +14,167 @@ public class PanelData {
     public Row[] rows;
     public int seconds;
 }
+
+public class BriefData {
+    public string map,clock,notice;
+    public int seconds,age;
+    public bool sample;
+    public int?[] frame;
+    public int[] levels,alive;
+}
+
+// The brief has a separate lifetime from the draggable pregame roster.
+// A layered, transparent tool window passes clicks through to the game.
+class BriefWindow:Form {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr w,int id,uint mod,uint key);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr w,int id);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+    const string Blue="#76c5ff",Red="#ff919e",Ink="#101b30",White="#f4f7ff",Soft="#b5c4db";
+    const int W=440,H=167;
+    readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
+    readonly System.Diagnostics.Stopwatch elapsed=new System.Diagnostics.Stopwatch();
+    readonly Action request;
+    BriefData data;
+    float scale;
+    int duration;
+    static readonly string[] dimensions={"等级","建筑","兵线","资源","机制"};
+    protected override bool ShowWithoutActivation { get {return true;} }
+    protected override CreateParams CreateParams {
+        get {
+            var cp=base.CreateParams;
+            // NOACTIVATE | TOOLWINDOW | LAYERED | TRANSPARENT
+            cp.ExStyle |= 0x080800a0;
+            return cp;
+        }
+    }
+    public BriefWindow(Action requestAction){
+        request=requestAction;
+        Text="风暴小本本 · 局势简报";
+        FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; StartPosition=FormStartPosition.Manual;
+        AutoScaleMode=AutoScaleMode.None; DoubleBuffered=true; TopMost=true;
+        BackColor=ColorTranslator.FromHtml(Ink); Opacity=0.97;
+        timer.Interval=50;
+        timer.Tick+=(o,e)=>{
+            if(elapsed.ElapsedMilliseconds>=duration){timer.Stop();Hide();}
+            else Invalidate();
+        };
+    }
+    protected override void Dispose(bool disposing){
+        if(disposing)timer.Dispose();
+        base.Dispose(disposing);
+    }
+    protected override void WndProc(ref Message m){
+        if(m.Msg==0x0312 && m.WParam.ToInt32()==2){request();return;}
+        if(m.Msg==0x21){m.Result=new IntPtr(3);return;}
+        if(m.Msg==0x84){m.Result=new IntPtr(-1);return;}
+        base.WndProc(ref m);
+    }
+    int S(float n){return (int)Math.Round(n*scale);}
+    public void Present(BriefData packet,bool renderOnly){
+        data=packet;
+        var bounds=Screen.FromHandle(GetForegroundWindow()).Bounds;
+        scale=renderOnly?1f:Math.Min((bounds.Width-12f)/W,Math.Max(0.9f,bounds.Height/1080f));
+        int height=String.IsNullOrEmpty(data.notice)?H:83;
+        int x=bounds.Left+(bounds.Width-S(W))/2,y=bounds.Top+(int)(bounds.Height*.104);
+        SetBounds(x,y,S(W),S(height));
+        duration=1000*Math.Max(1,Math.Min(10,data.seconds));
+        timer.Stop();elapsed.Restart();
+        if(renderOnly)return;
+        Show();
+        SetWindowPos(Handle,new IntPtr(-1),x,y,S(W),S(height),0x0050);
+        Invalidate();timer.Start();
+    }
+    void box(Graphics g,float x,float y,float w,float h,string color){
+        using(var b=new SolidBrush(ColorTranslator.FromHtml(color)))
+            g.FillRectangle(b,S(x),S(y),S(x+w)-S(x),S(y+h)-S(y));
+    }
+    void text(Graphics g,int x,int y,int w,int h,string str,string color,float size,bool bold=false,int align=0){
+        var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|
+                  TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter;
+        if(align==1)flags|=TextFormatFlags.HorizontalCenter;
+        if(align==2)flags|=TextFormatFlags.Right;
+        using(var font=new Font("Microsoft YaHei UI",size*scale,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel))
+            TextRenderer.DrawText(g,str,font,new Rectangle(S(x),S(y),S(w),S(h)),ColorTranslator.FromHtml(color),flags);
+    }
+    protected override void OnPaint(PaintEventArgs e){
+        if(data==null)return;
+        var g=e.Graphics;
+        bool has=data.frame!=null;
+        int height=has?H:83;
+        box(g,0,0,W,33,"#1a2943");
+        box(g,0,0,4,33,data.sample?"#ffd279":"#65e3c2");
+        string map=String.IsNullOrEmpty(data.map)?"局势简报":data.map;
+        text(g,14,0,182,33,(data.sample?"示例  ·  ":"")+map,White,15,true);
+        if(has){
+            var v=data.frame;
+            int age=data.age+(int)elapsed.Elapsed.TotalSeconds;
+            text(g,175,0,90,33,data.clock,White,16,true,1);
+            text(g,271,0,155,33,data.sample?"简报预览":(age==0?"刚刚更新":age+" 秒前更新"),age>=30?"#ffd279":Soft,13,false,2);
+            int score=v[0]??0;
+            string headline=score==0?"双方均势":(score>0?"蓝方":"红方")+"领先 "+Math.Abs(score)+" 分";
+            text(g,125,37,190,38,headline,score==0?White:score>0?Blue:Red,21,true,1);
+            int left=76+Math.Max(-75,Math.Min(75,(int)(score*.76)));
+            box(g,144,81,left,4,Blue);box(g,144+left,81,152-left,4,Red);
+            box(g,219,78,2,10,White);
+            for(int i=0;i<2;i++){
+                int x=i==0?14:300, align=i*2;
+                string caption=(i==0?"蓝方  ":"红方  ")+data.levels[i]+" 级";
+                text(g,x,38,126,29,caption,i==0?Blue:Red,18,true,align);
+                string threat=v[8+i].HasValue?v[8+i].Value+"%":"—";
+                text(g,x,68,126,25,"存活 "+data.alive[i]+"   威胁 "+threat,Soft,13,false,align);
+            }
+            for(int i=0;i<5;i++){
+                int x=10+i*85;int n=v[i+1]??0;
+                box(g,x,102,80,53,n>0?"#163451":n<0?"#41253a":"#202e45");
+                text(g,x,104,80,21,dimensions[i],Soft,12,false,1);
+                string value=n==0?"持平":(n>0?"蓝 +":"红 +")+Math.Abs(n);
+                text(g,x,123,80,29,value,n>0?Blue:n<0?Red:White,15,true,1);
+            }
+        }else{
+            text(g,14,33,W-28,46,data.notice,White,16,true,1);
+        }
+        float remaining=Math.Max(0f,1f-(float)elapsed.Elapsed.TotalMilliseconds/duration);
+        box(g,0,height-3,W*remaining,3,"#6ce0c5");
+    }
+    public static void Run(string[] args,System.IO.StreamReader input){
+        var json=new JavaScriptSerializer();
+        using(var output=new System.IO.StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)))
+        using(var win=new BriefWindow(()=>output.WriteLine("show"))){
+            if(args[0]=="--brief-image"){
+                win.Present(json.Deserialize<BriefData>(input.ReadLine()),true);
+                using(var image=new Bitmap(win.Width,win.Height)){
+                    win.DrawToBitmap(image,win.ClientRectangle);
+                    image.Save(args[1],System.Drawing.Imaging.ImageFormat.Png);
+                }
+                return;
+            }
+            output.AutoFlush=true;
+            uint n;
+            if(!UInt32.TryParse(args[1],out n)||n<1||n>12)return;
+            IntPtr hwnd=win.Handle;
+            if(!RegisterHotKey(hwnd,2,0x4002,0x6f+n)){
+                output.WriteLine("conflict");return;
+            }
+            try{
+                output.WriteLine("ready");
+                var thread=new Thread(()=>{
+                    try{
+                        string line;
+                        while((line=input.ReadLine())!=null){
+                            var packet=json.Deserialize<BriefData>(line);
+                            win.BeginInvoke((Action)(()=>win.Present(packet,false)));
+                        }
+                    }catch(System.IO.IOException){}
+                    finally{win.BeginInvoke((Action)Application.ExitThread);}
+                });
+                thread.IsBackground=true;thread.Start();
+                Application.Run();
+            }finally{UnregisterHotKey(hwnd,2);}
+        }
+    }
+}
+
 class Overlay:Form {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -96,6 +257,9 @@ class Overlay:Form {
     [STAThread] static void Main(string[] args){
         SetProcessDPIAware();
         using(var input=new System.IO.StreamReader(Console.OpenStandardInput(),Encoding.UTF8)){
+            if(args.Length==2 && (args[0]=="--brief"||args[0]=="--brief-image")){
+                BriefWindow.Run(args,input);return;
+            }
             var d=new JavaScriptSerializer().Deserialize<PanelData>(input.ReadLine());
             using(var win=new Overlay(d)){
                 if(args.Length==1){

@@ -10,7 +10,8 @@ if __name__=='__main__':
     parent.attributes('-topmost',True)
     try:
         initial=Path(sys.argv[1])
-        selected=filedialog.askdirectory(parent=parent,title='选择风暴英雄录像文件夹',
+        title='选择旧版小本本的启动目录' if '--migration' in sys.argv[2:] else '选择风暴英雄录像文件夹'
+        selected=filedialog.askdirectory(parent=parent,title=title,
                                          initialdir=str(initial if initial.is_dir() else Path.home()),
                                          mustexist=True)
         sys.stdout.buffer.write(selected.encode('utf-8'))
