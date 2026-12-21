@@ -6,6 +6,7 @@ import threading
 import time
 
 import reader
+import i18n
 
 DEFAULT = dict(enabled=True, key=8, seconds=5)
 KEYS = (2, 7, 8, 9, 10)
@@ -130,6 +131,11 @@ class Controller:
             child.wait()
 
     def _send(self, data):
+        if i18n.language() == 'en':
+            data = dict(data, english=True)
+            for key in ('map', 'notice'):
+                if key in data:
+                    data[key] = i18n.translate(data[key], 'en')
         self.proc.stdin.write((reader.dump(data) + "\n").encode("utf8"))
         self.proc.stdin.flush()
 

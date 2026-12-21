@@ -1,0 +1,5 @@
+*.cmd -text
+/runtime/** -text linguist-vendored
+/vendor/** -text linguist-vendored
+/dotnet/** -text linguist-vendored
+/Overlay.exe binary

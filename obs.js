@@ -1,4 +1,6 @@
 'use strict';
+var tr=window.tr||Object.assign(x=>x,{status:x=>x});
+
 
 const overlay=document.getElementById('overlay');
 const backdrop=document.getElementById('backdrop');
@@ -28,8 +30,8 @@ function prepareMap(title){
   const banner=document.getElementById('landscape').getContext('2d');
   BattleScenes.banner(scene,banner);
   const map=document.getElementById('map');
-  map.textContent=title;
-  map.style.fontSize=title.length>10?'24px':'';
+  map.textContent=tr(title);
+  map.style.fontSize=tr(title).length>10?'24px':'';
 }
 
 function emblem(t,title){
@@ -64,7 +66,7 @@ function emblem(t,title){
   ctx.shadowBlur=13;
   ctx.fillStyle='#fff';
   ctx.font='900 62px "Microsoft YaHei UI", sans-serif';
-  ctx.fillText(title,0,110+20*(1-scale),680);
+  ctx.fillText(tr(title),0,110+20*(1-scale),680);
   ctx.translate(0,scene.map?162:-67);
   ctx.font=scene.map?'italic 900 34px "Segoe UI", sans-serif':'italic 900 82px "Segoe UI", sans-serif';
   ctx.fillStyle=scene.accent;
@@ -151,20 +153,20 @@ function statCell(value,label){
   const cell=document.createElement('td');
   const [games,rate]=value.split(' · ');
   if(!rate||rate==='—')cell.className='empty';
-  const count=rate?games.replace('*',''):'';
+  const count=rate?games.replace('*','').replace(/ games?$/,''):'';
   cell.append(element('strong',rate||'—'),element('small',label+' '+count));
   return cell;
 }
 function team(side,rows){
   const panel=document.createElement('section');
-  panel.className=side==='我方'?'ally':'enemy';
+  panel.className=side===tr("我方")?'ally':'enemy';
   const heading=document.createElement('div');
   heading.className='team-head';
   heading.append(element('h2',side));
   const table=document.createElement('table');
   const titles=table.createTHead().insertRow();
-  titles.append(element('th','玩家'),element('th','常用英雄'));
-  const rates=element('th','我的胜率');
+  titles.append(element('th',tr("玩家")),element('th',tr("常用英雄")));
+  const rates=element('th',tr("我的胜率"));
   rates.colSpan=2;
   titles.append(rates);
   const body=table.createTBody();
@@ -177,21 +179,21 @@ function team(side,rows){
     const username=element('div',suffix?player.name.slice(0,suffix.index):player.name);
     const account=element('div','');
     account.className='suffix';
-    if(player.self)account.append(element('b','本人'));
+    if(player.self)account.append(element('b',tr("本人")));
     if(suffix)account.append(suffix[0]);
     name.append(username,account);
     const heroes=row.insertCell();
     heroes.className='heroes';
-    if(player.fav==='暂无历史'){
+    if(player.fav===tr("暂无历史")){
       heroes.classList.add('empty');
       heroes.textContent='—';
     }else{
       for(const hero of player.fav.split('\n'))heroes.append(element('div',hero));
     }
     if(player.self){
-      row.append(statCell(player.mapRecord,'本图'),statCell(player.overall,'总计'));
+      row.append(statCell(player.mapRecord,tr("本图")),statCell(player.overall,tr("总计")));
     }else{
-      row.append(statCell(player.ally,'同队'),statCell(player.enemy,'对阵'));
+      row.append(statCell(player.ally,tr("同队")),statCell(player.enemy,tr("对阵")));
     }
   }
   panel.append(heading,table);
@@ -204,13 +206,13 @@ function draw(data){
   const opening=data.opening||JSON.stringify([state.preview,state.map,state.player]);
   if(key!==lastRender){
     document.getElementById('kind').hidden=!state.preview;
-    if(!scene||document.getElementById('map').textContent!==state.map)prepareMap(state.map);
+    if(!scene||document.getElementById('map').textContent!==tr(state.map))prepareMap(state.map);
     const me={self:true,name:state.player,fav:'—',mapRecord:'—',overall:'—',...state.personal};
     const allies=[me,...state.rows.filter(row=>row.side==='队友')];
     const enemies=state.rows.filter(row=>row.side==='对手');
     const teams=document.getElementById('teams');
     teams.textContent='';
-    teams.append(team('我方',allies),team('敌方',enemies));
+    teams.append(team(tr("我方"),allies),team(tr("敌方"),enemies));
     lastRender=key;
     backdrop.hidden=overlay.hidden=false;
     fit();

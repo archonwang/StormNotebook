@@ -144,3 +144,28 @@
 .recapDemo button:first-child{background:#f1efff;color:#5243c4;border-color:#d6d1fb}
 @media(max-width:1030px){.recapSettings{grid-template-columns:1fr 320px;gap:18px}.sourcePair{display:block}}
 @media(max-width:890px){.recapSettings{grid-template-columns:1fr}.recapDemo{justify-self:start}}
+
+.language{margin-left:auto;display:flex;align-items:center}
+.language select{font-size:14px;max-width:135px}
+.starting main>header{display:flex;position:absolute;right:22px;top:16px}
+.starting header :is(h1,#scan){display:none}
+.starting main{padding-top:72px;position:relative}
+html:lang(en) aside strong{font-size:15px;letter-spacing:0;white-space:nowrap}
+html:lang(en) aside .logo{width:29px;height:29px;font-size:20px;margin-right:6px}
+html:lang(en) nav button{padding-inline:11px;font-size:14px}
+html:lang(en) nav button b{width:25px}
+html:lang(en) .recent{flex-wrap:wrap}
+html:lang(en) .row,html:lang(en) .head,header{flex-wrap:wrap}
+html:lang(en) .welcomeBanner .mark{flex-shrink:0}
+html:lang(en) #filters select{max-width:100%}
+html:lang(en) .card small{white-space:normal}
+@media(max-width:1170px){
+ html:lang(en) aside strong{font-size:14px}
+ html:lang(en) nav button{padding-inline:6px}
+ html:lang(en) nav button b{width:22px}
+}
+@media(max-width:800px){
+ nav{flex-wrap:wrap}
+ nav button{width:auto;flex:auto}
+ .language select{padding:6px}
+}

@@ -8,8 +8,8 @@ function clock(seconds){
   return [Math.floor(t/60),t%60].map(x=>String(x).padStart(2,'0')).join(':');
 }
 const METRICS={
-  overall:['综合局势',0],performance:['临场发挥',6],threat:['终局威胁度',8],
-  level:['等级优势',1],structures:['建筑优势',2],lanes:['兵线优势',3],resources:['资源优势',4],objective:['机制优势',5]
+  overall:[tr("综合局势"),0],performance:[tr("临场发挥"),6],threat:[tr("终局威胁度"),8],
+  level:[tr("等级优势"),1],structures:[tr("建筑优势"),2],lanes:[tr("兵线优势"),3],resources:[tr("资源优势"),4],objective:[tr("机制优势"),5]
 };
 const FALLBACK={seconds:20,metrics:['overall','performance','threat']};
 function recapPages(metrics){
@@ -65,9 +65,9 @@ function drawRecap(game,metrics,page,count){
     return d?'<path class="layer" stroke="#718297" d="'+d+'"/>'+(shared(last)?'<circle cx="340" cy="'+y+'" r="2.25" fill="#718297"/>':''):'';
   }
   const markings=[0,.25,.5,.75,1].map(f=>X(f*end));
-  const winner=game.win===0||game.win===1?name[game.win]+'胜':'';
+  const winner=game.win===0||game.win===1?name[game.win]+(tr.en?' wins':tr("胜")):'';
   let svg='<rect width="352" height="28" fill="#142033"/><use href="#stamp" transform="translate(20 14) scale(.62)"/>'+
-    text(37,19,'全局回顾','title')+'<text x="110" y="19" id="recapMap" style="fill:#aebed0;font-size:12px"></text>'+
+    text(37,19,tr.en?'Recap':tr("全局回顾"),'title')+'<text x="110" y="19" id="recapMap" style="fill:#aebed0;font-size:12px"></text>'+
     (count>1?text(261,19,(page+1)+' / '+count,'time','end'):'')+
     (winner?text(340,19,winner,team[game.win],'end'):'');
   const show=x=>x==null?'—':x;
@@ -76,7 +76,7 @@ function drawRecap(game,metrics,page,count){
     const top=50+index*rowHeight, signed=col<6;
     svg+=text(12,top-6,title);
     if(signed){
-      const lead=last[col],leadText=lead===0?'均势':name[+(lead<0)]+'领先 '+Math.abs(lead);
+      const lead=last[col],leadText=lead===0?tr("均势"):name[+(lead<0)]+(tr.en?' ':'')+(tr("领先")+" ")+Math.abs(lead);
       svg+=text(340,top-6,leadText,lead?team[+(lead<0)]:'','end');
       svg+='<defs><linearGradient id="signed'+col+'" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+top+'" y2="'+(top+height)+'">'+
         '<stop offset=".5" stop-color="'+color[0]+'"/><stop offset=".5" stop-color="'+color[1]+'"/></linearGradient></defs>';
@@ -95,7 +95,12 @@ function drawRecap(game,metrics,page,count){
   });
   svg+=markings.map((x,i)=>text(x,227,clock(end*i/4),'time',i===0?'start':i===4?'end':'middle')).join('');
   $('recap').innerHTML=svg;
-  $('recapMap').textContent=game.map||'';
+  const map=$('recapMap');
+  map.textContent=tr(game.map)||'';
+  if(tr.en){
+    map.setAttribute('x','86');
+    map.style.fontSize=map.textContent.length>20?'10px':'11px';
+  }
 }
 
 // On air only between a confirmed gate and the end of the recap.
@@ -130,7 +135,7 @@ function toLive(){
 }
 function startMatch(s){
   matchId=s.id;
-  $('mapTitle').textContent=s.map||'时空枢纽';
+  $('mapTitle').textContent=tr(s.map)||tr("时空枢纽");
   const fresh=s.openedAt?Date.now()-s.openedAt*1000<INTRO_MS:(s.sec??0)<=20;
   if(fresh||!s.frame){
     show('intro');
@@ -204,7 +209,7 @@ async function handleState(s,readGame){
     else if(Date.now()>=gateUntil)toLive();
   }
   const ageSeconds=Math.max(0,Math.floor(Date.now()/1000-s.updated));
-  $('late').textContent=ageSeconds>=40?ageSeconds+' 秒前':'';
+  $('late').textContent=ageSeconds>=40?ageSeconds+(" "+tr("秒前")):'';
 }
 function lost(){
   if(stage.dataset.mode!=='recap'&&(!previewWindow||testing))clearStage();
@@ -218,7 +223,7 @@ reduced.addEventListener('change',()=>{
 const previewWindow=location.pathname==='/situation/preview';
 let testing='',testTimers=[],sample;
 function makeSample(){
-  const game={map:'巨龙镇',end:1080,ended:true,win:0,f:[]};
+  const game={map:tr("巨龙镇"),end:1080,ended:true,win:0,f:[]};
   const leads=[0,9,16,-7,-29,-18,-46,-12,11,34,23,-13,-21,16,52,42,35,57,79];
   const form=[[null,null],[56,43],[62,48],[47,59],[33,71],[54,62],[56,70],[69,57],
     [65,34],[81,46],[59,53],[49,71],[32,69],[62,48],[79,33],[57,41],[58,46],[76,26],[83,22]];
@@ -240,7 +245,7 @@ function report(phase){
 function stopTest(){
   testTimers.forEach(clearTimeout);
   testTimers=[];testing='';
-  clearStage();report('已清屏');
+  clearStage();report(tr("已清屏"));
 }
 function startTest(test){
   if(testing===test.id&&matchId===test.id)return;
@@ -253,7 +258,7 @@ function startTest(test){
   },async rev=>({rev,games:[game]}));
   const finish=()=>{
     if(!test.settings.seconds||Date.now()>=test.until)return stopTest();
-    report('同步直播源 · 终局回顾');
+    report(tr("同步直播源 · 终局回顾"));
     send('ended',{rev:test.id+'-end',updated:test.recapAt/1000,recap:test.settings});
   };
   const now=Date.now();
@@ -264,13 +269,13 @@ function startTest(test){
     const showPick=i=>{
       if(Date.now()>=test.recapAt)return;
       const n=picks[i];
-      report('同步直播源 · 对局中');
+      report(tr("同步直播源 · 对局中"));
       send('live',{sec:n*5,frame:game.f[n],rev:test.id+'-'+n,openedAt:test.start/1000});
     };
     if(now<liveAt){
       matchId=test.id;
-      report('同步直播源 · 开门入场');
-      $('mapTitle').textContent=game.map;
+      report(tr("同步直播源 · 开门入场"));
+      $('mapTitle').textContent=tr(game.map);
       show('intro');
       for(const a of $('stage').getAnimations({subtree:true}))a.currentTime=Math.max(0,now-test.start);
     }
@@ -296,10 +301,10 @@ if(previewWindow){
     if(action!=='still'||!settings||!Array.isArray(settings.metrics)||!settings.metrics.length||
        settings.metrics.length>8||!settings.metrics.every(key=>Object.hasOwn(METRICS,key)))return;
     clearStage();
-    if(!settings.seconds)return report('已关闭回顾');
+    if(!settings.seconds)return report(tr("已关闭回顾"));
     const pages=recapPages(settings.metrics);
     drawRecap(sample||=makeSample(),pages[0],0,pages.length);
-    show('recap');report('静态预览 · 仅本页可见');
+    show('recap');report(tr("静态预览 · 仅本页可见"));
   });
 }
 listen();

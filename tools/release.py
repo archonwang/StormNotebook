@@ -3,6 +3,8 @@ from pathlib import Path
 import hashlib
 import os
 import re
+import subprocess
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +17,7 @@ ENGINE = ROOT / '.build/python'
 BRIDGE = 'vendor/HeroesDecode/tools/net10.0/any'
 PROGRAM = """
     app.py reader.py migration.py live.py chat.py postgame.py choose_folder.py tag_editor.py updater.py launcher.py version.txt
-    index.html app.js style.css heroes.json obs.html obs.js obs-scenes.js obs-tracks.js obs.css
+    index.html app.js style.css heroes.json i18n.py i18n.js en.json obs.html obs.js obs-scenes.js obs-tracks.js obs.css
 """.split()
 PROGRAM += ['situation/'+n for n in '''
     __init__.py service.py stream.py brief.py analysis.html analysis.js overlay.html overlay.js widget.html widget.js poll.js
@@ -27,19 +29,24 @@ PROGRAM += ['situation/core/'+n for n in '''
 '''.split()]
 NOTICES = ['licenses/' + name + '.txt' for name in (
     'numpy', 'LightGBM', 'heroprotocol', 'six', 'mpyq', 'HeroesDecode', 'Heroes.MpqTool', 'Heroes.StormReplayParser')]
-COMMON = ['LICENSE', 'THIRD_PARTY.md', 'CHANGELOG.md', '启动风暴小本本.cmd', 'docs/使用指南.md', *NOTICES]
+COMMON = ['LICENSE', 'THIRD_PARTY.md', 'CHANGELOG.md', '启动风暴小本本.cmd', 'Start Storm Notebook.cmd', 'docs/使用指南.md', 'docs/User-Guide.md', *NOTICES]
 # Only reviewed captures made with fictional data can enter the source archive.
 PREVIEWS = {
+    'docs/brief.en.png': '1620e47ced5a6c6a6a54793fe6f9de3bf63df8a8250939ef60943341334650f9',
+    'docs/pregame.en.png': '1764936cbe6f0411fe3c2c5e37b31e1cf53ab8593255a6959f60f4310068e53c',
+    'docs/broadcast.en.png': 'a0a08c9ecc46caa65f63c98bda7c813d8d5cd6a0ba1a85c9b755ad522d3afe41',
     'docs/brief.png': 'bac1b057412e619cbcd450717f0179c098a39a80b108e3d5f2d625789b3ab456',
     'docs/pregame.jpg': 'db026533d95d55cc902dd4b8af44176cf550d14125d50ef33e04cc376ac8cf62',
     'docs/broadcast.jpg': 'e0c98051ed7c5df7d379ac39fb2768768ca51c2423ff465ed8937ba0ff88e18e',
 }
 SOURCE = COMMON + PROGRAM + list(PREVIEWS) + """
-    .gitignore requirements.txt README.md CONTRIBUTING.md
+    .gitignore .gitattributes requirements.txt README.md README.en.md CONTRIBUTING.md
     Chat.cs Lobby.cs Overlay.cs build_obs_tracks.py tools/build.ps1 tools/Bridge.csproj
-    tools/smoke.py tools/test_migration.py tools/test_updates.py tools/test_situation.py tools/test_brief.py tools/release.py tools/python.ps1 tools/extract_msi.py
+    tools/smoke.py tools/test_i18n.py tools/test_migration.py tools/test_updates.py tools/test_situation.py tools/test_brief.py tools/release.py tools/python.ps1 tools/extract_msi.py
 """.split()
 START = f"""风暴小本本  v{VERSION}  |  Windows x64
+
+右上角选择简体中文或 English，首次导入时也能切换。英文说明见 User Guide.txt。
 
 第一次用
 整个解压，双击「启动风暴小本本.cmd」，确认录像文件夹，点「开始导入」。
@@ -67,6 +74,27 @@ Copyright (c) 2026 Storm Notebook contributors
 """
 
 
+START_EN = f'''Storm Notebook v{VERSION} | Windows x64
+
+Extract the entire ZIP into a writable folder. Run Start Storm Notebook.cmd.
+Leave the console running and open http://127.0.0.1:18764/ if needed.
+Choose English or Simplified Chinese in the upper right.
+Select Documents → Heroes of the Storm → Accounts and click Start import.
+
+Upgrading manually? Close the old version. Choose Merge old library in the
+new copy and select the old launcher folder. Keep the original replays.
+See User Guide.txt for migration, backups and troubleshooting.
+
+Ctrl + F8 shows the match brief for 5 seconds. Customize it under Live Analysis.
+Alt + Shift + H toggles the pregame roster. Close the console to exit.
+Only share the original ZIP. Your working folder contains personal data.
+
+Copyright (c) 2026 Storm Notebook contributors. MIT license.
+See THIRD_PARTY.md for component licenses. Read and accept the terms in
+program/dotnet/LICENSE.txt before using or redistributing Microsoft components.
+'''
+
+
 def files(names):
     return {name: ROOT / name for name in names}
 
@@ -86,8 +114,9 @@ def inference_tree(data):
 
 
 def guide_text(doc):
-    doc = re.sub(r'\[([^\]]+)\]\((https?://[^)]+)\)', r'\1（\2）', doc)
-    return re.sub(r'(?m)^#{1,2} ', '', doc.replace('**', '')).encode('utf-8-sig')
+    link = r'\1 (\2)' if doc.startswith('# Storm Notebook') else r'\1（\2）'
+    doc = re.sub(r'\[([^\]]+)\]\((https?://[^)]+)\)', link, doc)
+    return re.sub(r'(?m)^#{1,3} ', '', doc.replace('**', '').replace('`', '')).encode('utf-8-sig')
 
 
 def migration_note(doc):
@@ -98,25 +127,43 @@ def migration_note(doc):
     return guide_text('# 风暴小本本 · ' + heading[3:] + body.split('\n## ', 1)[0].rstrip() + '\n')
 
 
-def windows():
+def windows(deps=None):
     result = files(COMMON)
     result['先看这里.txt'] = START.encode('utf-8-sig')
     doc = result.pop('docs/使用指南.md').read_text(encoding='utf8')
     result['CHANGELOG.md'] = result['CHANGELOG.md'].read_bytes().replace(
         'docs/使用指南.md'.encode(), '使用指南.txt'.encode())
-    result['使用指南.txt'] = guide_text(doc)
+    english = result.pop('docs/User-Guide.md').read_text(encoding='utf8')
+    result['Start Here.txt'] = START_EN.encode('utf-8-sig')
+    result['User Guide.txt'] = guide_text(english.replace('[简体中文](使用指南.md)', '使用指南.txt'))
+    result['使用指南.txt'] = guide_text(doc.replace('[English](User-Guide.md)', 'User Guide.txt'))
     result['手动更新与数据迁移.txt'] = migration_note(doc)
-    app = files(PROGRAM + ['Overlay.exe', 'vendor/mpyq.py', 'vendor/six.py'])
+    app = files(PROGRAM)
+    app.update(dependencies() if deps is None else deps)
     app['portable.flag'] = b'StormNotebook'
+    result.update({'program/'+name: file for name,file in app.items()})
+    return result
+
+
+def source(deps):
+    """Run the editable files in place. Only the portable build uses program/."""
+    return {**files(SOURCE), **deps}
+
+
+def dependencies():
+    """One allowlist for both archives. Never copy a developer's whole vendor tree."""
+    app = files(['Overlay.exe', 'vendor/mpyq.py', 'vendor/six.py'])
     for name in ('Chat.dll','Lobby.dll','Heroes.StormReplayParser.dll','Heroes.MpqTool.dll'):
         app[f'{BRIDGE}/{name}'] = ROOT / BRIDGE / name
     for helper in ('Chat','Lobby'):
         app[f'{BRIDGE}/{helper}.runtimeconfig.json'] = (
             b'{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}')
     protocol = ROOT / 'vendor/heroprotocol'
-    for file in [protocol/'__init__.py', protocol/'decoders.py', *protocol.glob('versions/protocol*.py')]:
-        if file.parent == protocol or re.fullmatch(r'protocol\d+\.py',file.name):
-            app[file.relative_to(ROOT).as_posix()] = file
+    versions = [p for p in protocol.glob('versions/protocol*.py') if re.fullmatch(r'protocol\d+\.py',p.name)]
+    if len(versions) != 336 or protocol/'versions/protocol91756.py' not in versions:
+        raise ValueError('Expected 336 replay protocols from heroprotocol 2.55.4.91756')
+    for file in [protocol/'__init__.py', protocol/'decoders.py', *versions]:
+        app[file.relative_to(ROOT).as_posix()] = file
     for name in 'LICENSE.txt python.exe pythonw.exe python3.dll python313.dll vcruntime140.dll vcruntime140_1.dll'.split():
         app['runtime/'+name] = ENGINE / name
     for file in ENGINE.rglob('*'):
@@ -162,8 +209,7 @@ def windows():
     for file in version.iterdir():
         if file.suffix=='.dll' or file.name in ('Microsoft.NETCore.App.deps.json','Microsoft.NETCore.App.runtimeconfig.json'):
             app['dotnet/'+file.relative_to(net).as_posix()] = file
-    result.update({'program/'+name: file for name,file in app.items()})
-    return result
+    return app
 
 
 def audit(name, data):
@@ -179,6 +225,15 @@ def audit(name, data):
         raise ValueError('Database in '+name)
     if re.search(rb'(?i)\d+-Hero-\d+-\d+|[A-Z]:[\\/]Users[\\/]|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{30,}|-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----', data):
         raise ValueError('Personal identifier or secret in '+name)
+
+
+def check_source(z):
+    """Verify the extracted build with its own interpreter and no user site packages."""
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        z.extractall(tmp)
+        root = Path(tmp) / 'StormNotebook'
+        subprocess.run([root/'runtime/python.exe', '-E', '-s', '-B', '-X', 'utf8',
+                        'tools/smoke.py', '--bundled'], cwd=root, check=True, timeout=60)
 
 
 def archive(kind, entries):
@@ -204,6 +259,8 @@ def archive(kind, entries):
     with zipfile.ZipFile(tmp) as z:
         if z.testzip() or len(z.namelist())!=len(entries):
             raise RuntimeError('Archive check failed')
+        if kind == 'source' or kind.endswith('-source'):
+            check_source(z)
     tmp.replace(path)
     print(path.name,len(entries),path.stat().st_size)
     return path
@@ -211,9 +268,11 @@ def archive(kind, entries):
 
 if __name__=='__main__':
     OUT.mkdir(parents=True,exist_ok=True)
-    portable=windows()
-    archives=[archive('source',files(SOURCE)),archive('windows-x64',portable)]
+    deps=dependencies()
+    portable=windows(deps)
+    archives=[archive('source',source(deps)),archive('windows-x64',portable)]
     (OUT/'SHA256SUMS.txt').write_text(''.join(
         hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in archives),encoding='ascii')
+    (OUT/'User-Guide.md').write_bytes((ROOT/'docs/User-Guide.md').read_bytes())
     (OUT/'使用指南.md').write_bytes((ROOT/'docs/使用指南.md').read_bytes())
     (OUT/'手动更新与数据迁移.txt').write_bytes(portable['手动更新与数据迁移.txt'])

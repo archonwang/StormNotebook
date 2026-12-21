@@ -2,6 +2,7 @@
 import contextlib
 import pathlib
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -11,6 +12,35 @@ import reader
 import app
 import chat
 import live
+
+
+def check_bundle():
+    """Exercise the same files that the source ZIP's launchers will use."""
+    import heroprotocol
+    import numpy
+    import six
+    import tkinter
+    from situation.core import engine
+
+    runtime = ROOT / 'runtime'
+    vendor = ROOT / 'vendor'
+    assert pathlib.Path(sys.executable).resolve() == runtime / 'python.exe'
+    assert reader.database_paths()[0] == ROOT and not (ROOT/'program').exists()
+    for module in (reader.mpyq, reader.protocol, heroprotocol, six):
+        assert pathlib.Path(module.__file__).resolve().is_relative_to(vendor), module.__file__
+    assert reader.protocol.__name__ == 'protocol91756'
+    assert pathlib.Path(numpy.__file__).resolve().is_relative_to(runtime)
+    assert numpy.__version__ == '2.3.5' and numpy.dot([1., 2.], [2., 3.]) == 8.
+    assert tkinter.Tcl().eval('expr 2+2') == '4'
+    assert (ROOT/'Overlay.exe').is_file()
+    assert pathlib.Path(reader.DOTNET) == ROOT/'dotnet/dotnet.exe'
+    frameworks = subprocess.check_output([reader.DOTNET, '--list-runtimes'], timeout=10)
+    assert b'Microsoft.NETCore.App 10.0.' in frameworks
+    for helper in (chat.DLL, live.DLL):
+        assert helper.is_file() and helper.with_suffix('.runtimeconfig.json').is_file()
+    for name in ('Heroes.StormReplayParser.dll', 'Heroes.MpqTool.dll'):
+        assert (chat.DLL.parent/name).is_file()
+    print('OK: bundled Python, replay protocols, NumPy, Tcl, .NET and helpers')
 
 
 def check_migration():
@@ -79,5 +109,7 @@ def check():
 
 
 if __name__ == '__main__':
+    if '--bundled' in sys.argv:
+        check_bundle()
     check()
     check_migration()

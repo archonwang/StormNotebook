@@ -13,11 +13,11 @@
 | [NumPy 2.3.5](https://github.com/numpy/numpy) | 局势计算和决策树推理，包含随轮子分发的库 | licenses/numpy.txt |
 | [LightGBM](https://github.com/microsoft/LightGBM) | 训练时使用，成品包只带导出的模型，由本地代码推理 | licenses/LightGBM.txt |
 
-Windows 版移除了 NumPy 配置里构建机器的临时路径，保留了版本和依赖说明。
+两个包都移除了 NumPy 配置里构建机器的临时路径，保留了版本和依赖说明。
 
-Windows 成品包还带了以下运行组件。源码包不带这些二进制文件。
+Windows 免安装包和当前源码包都附带以下 Windows x64 运行组件。下列路径以源码包根目录为准，在免安装包中请先进入 program 目录。
 
-- [Python 3.13.12 x64](https://www.python.org/ftp/python/3.13.12/amd64/) 和随附的 Tcl/Tk、OpenSSL、SQLite、Microsoft C 运行库等。许可和声明在 program/runtime/LICENSE.txt、program/runtime/tcl/tk8.6/license.terms。
-- [.NET 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 的 Microsoft 软件许可和第三方声明在 program/dotnet/LICENSE.txt、program/dotnet/ThirdPartyNotices.txt。请按随附条款使用和再分发这些组件。
+- [Python 3.13.12 x64](https://www.python.org/ftp/python/3.13.12/amd64/) 和随附的 Tcl/Tk、OpenSSL、SQLite、Microsoft C 运行库等。许可和声明在 runtime/LICENSE.txt、runtime/tcl/tk8.6/license.terms。
+- [.NET 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) 的 Microsoft 软件许可和第三方声明在 dotnet/LICENSE.txt、dotnet/ThirdPartyNotices.txt。请按随附条款使用和再分发这些组件。
 
 英雄和地图的名字用来标明录像里的内容。OBS 背景用代码绘制，兵线示意图使用汇总后的位置点。发布包没有打包游戏客户端、游戏原画、配乐或玩家录像。

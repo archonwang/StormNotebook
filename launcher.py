@@ -76,7 +76,8 @@ def launch(base, args):
             try:
                 return start_slot(root, slot, args)
             except (OSError, ValueError, updater.InvalidUpdate) as exc:
-                print('新版启动失败，继续使用旧版。', type(exc).__name__, flush=True)
+                import i18n
+                print(i18n.translate('新版启动失败，继续使用旧版。',i18n.language()), type(exc).__name__, flush=True)
                 try:
                     updater.startup_failed(root, slot)
                 except OSError:

@@ -1,4 +1,6 @@
 'use strict';
+var tr=window.tr||Object.assign(x=>x,{status:x=>x});
+
 
 // A single scoreboard for the stream and the analysis timeline. Only the
 // stream controller handles polling, previews, the entrance and the recap.
@@ -25,6 +27,9 @@ body{display:grid;place-items:center;font-family:"Microsoft YaHei UI","Microsoft
 #scores .dim{font-size:13px;font-weight:500;letter-spacing:1px}
 #scores .caption{font-size:14px;font-weight:600;letter-spacing:.8px}
 #scores .team{font-size:16px;font-weight:700;letter-spacing:1px}
+html:lang(en) #scores .dim{font:600 11px 'Segoe UI',sans-serif;letter-spacing:0}
+html:lang(en) #scores .caption{font:600 12px 'Segoe UI',sans-serif;letter-spacing:0}
+html:lang(en) #scores #head{font-size:12px;letter-spacing:0}
 #scores .mainScore{font-size:31px;letter-spacing:-.7px}
 `;
   document.head.append(style);
@@ -37,23 +42,23 @@ body{display:grid;place-items:center;font-family:"Microsoft YaHei UI","Microsoft
   </defs></svg>
 `);
   document.getElementById('stage').insertAdjacentHTML('afterbegin',`
- <div id="board" role="img" aria-label="局势直播小窗">
+ <div id="board" role="img" aria-label="${tr("局势直播小窗")}">
  <svg viewBox="0 0 352 240" id="scores" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 
   <rect width="352" height="240" fill="#0d1420"/>
   <rect width="352" height="64" fill="#111c2c"/>
-  <text class="team blue" x="30" y="36">蓝方</text>
-  <text class="team red" x="323" y="36">红方</text>
+  <text class="team blue" x="30" y="36">${tr("蓝方")}</text>
+  <text class="team red" x="323" y="36">${tr("红方")}</text>
   <use href="#stamp" transform="translate(140 14.5) scale(.68)"/>
-  <text id="head" x="188.5" y="19.5" font-size="14" letter-spacing=".9">综合局势</text>
+  <text id="head" x="188.5" y="19.5" font-size="14" letter-spacing=".9">${tr("综合局势")}</text>
   <g id="primary"></g>
   <rect class="lane" x="12" y="55" width="328" height="6" rx="1.5"/>
   <rect id="swing" x="176" y="55" width="0" height="6" rx="1"/>
   <path d="M176 53v10" stroke="#f0f5ff" stroke-width="2"/>
   <g id="details"></g>
   <path d="M12 168.5H340M12 201.5H340" stroke="#2b3646"/>
-  <text x="176.5" y="190" class="caption">临场发挥</text>
-  <text x="176.5" y="226" class="caption">终局威胁度</text>
+  <text x="176.5" y="190" class="caption">${tr("临场发挥")}</text>
+  <text x="176.5" y="226" class="caption">${tr("终局威胁度")}</text>
   <g id="closing"></g>
  </svg>
  <canvas id="heat" width="1056" height="120" aria-hidden="true"></canvas>
@@ -61,7 +66,7 @@ body{display:grid;place-items:center;font-family:"Microsoft YaHei UI","Microsoft
 `);
 
   const $=id=>document.getElementById(id);
-  const team=['blue','red'],name=['蓝方','红方'],dim=['等级','建筑','兵线','资源','机制'];
+  const team=['blue','red'],name=[tr("蓝方"),tr("红方")],dim=[tr("等级"),tr("建筑"),tr("兵线"),tr("资源"),tr("机制")];
   const color=['#55c7ff','#ff727b'];
   const limit=(v,lo=0,hi=1)=>Math.max(lo,Math.min(v,hi));
   const round=v=>v==null?null:Math.round(v);
@@ -104,9 +109,15 @@ body{display:grid;place-items:center;font-family:"Microsoft YaHei UI","Microsoft
     main(v[0]);
     $('details').innerHTML=v.slice(1,6).map(dimension).join('');
     $('closing').innerHTML=both(s=>finish(s,v[6+s],v[8+s]));
-    const side=x=>x===0?'均势':name[+(x<0)]+'领先'+Math.abs(x)+'分';
-    $('board').setAttribute('aria-label',['综合局势'+side(v[0]),...dim.map((d,i)=>d+side(v[i+1])),
-      ...team.map((_,s)=>name[s]+'临场发挥'+(v[6+s]??'待评价')+'，终局威胁度'+(v[8+s]??'未知'))].join('。'));
+    if(tr.en){
+      const lead=x=>x?name[Number(x<0)]+' leads by '+Math.abs(x):'even';
+      $('board').setAttribute('aria-label',['Advantage '+lead(v[0]),...dim.map((d,i)=>d+' '+lead(v[i+1])),
+        ...name.map((n,i)=>n+' performance '+(v[6+i]??'pending')+', core threat '+(v[8+i]??'unknown'))].join('. '));
+      return;
+    }
+    const side=x=>x===0?tr("均势"):name[+(x<0)]+tr("领先")+Math.abs(x)+tr("分");
+    $('board').setAttribute('aria-label',[tr("综合局势")+side(v[0]),...dim.map((d,i)=>d+side(v[i+1])),
+      ...team.map((_,s)=>name[s]+tr("临场发挥")+(v[6+s]??tr("待评价"))+tr("，终局威胁度")+(v[8+s]??tr("未知")))].join('。'));
   }
 
   // Only the threat rail moves when the score is unchanged.

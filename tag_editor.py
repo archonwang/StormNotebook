@@ -5,6 +5,10 @@ from contextlib import closing
 import tkinter as tk
 from tkinter import messagebox, ttk
 import reader
+import i18n
+
+LANG = i18n.language()
+def tr(text):return i18n.translate(text,LANG)
 
 class Editor:
     def __init__(self,root,g,me):
@@ -13,7 +17,7 @@ class Editor:
         with closing(reader.db()) as db:
             self.original=dict(db.execute("SELECT id,value FROM tags"))
         roster=sorted([p for p in g['players'] if p[0] and p[0]!=me[0]],key=lambda p:p[3]!=me[3])
-        root.title('风暴小本本 · 赛后标签')
+        root.title(tr('风暴小本本 · 赛后标签'))
         sw,sh=root.winfo_screenwidth(),root.winfo_screenheight()
         scale=min(max(1,root.winfo_fpixels('1i')/96),(sw-80)/860,(sh-140)/610)
         s=lambda x:max(1,round(x*scale))
@@ -26,25 +30,25 @@ class Editor:
             return tk.Label(parent,text=msg,bg=parent['bg'],fg=fg,font=font(size,bold),anchor='w',padx=0,pady=0)
         head=tk.Frame(root,bg='#19213c',height=s(73))
         head.pack(fill='x')
-        outcome='胜利' if me[4]==1 else '落败'
-        label(head,f"{outcome}   ·   {g['map']}   ·   {g['mode']}",19,'#77e4ca' if me[4]==1 else '#ffadc1',True).place(x=s(19),y=s(9))
-        label(head,f"战绩已入库     {g['date'][:16]}     {me[1]}   /   {me[2]}",13,'#d6ddf3').place(x=s(20),y=s(42))
+        outcome=tr('胜利') if me[4]==1 else tr('落败')
+        label(head,f"{outcome}   ·   {tr(g['map'])}   ·   {tr(g['mode'])}",19,'#77e4ca' if me[4]==1 else '#ffadc1',True).place(x=s(19),y=s(9))
+        label(head,f"{tr('战绩已入库')}     {g['date'][:16]}     {me[1]}   /   {tr(me[2])}",13,'#d6ddf3').place(x=s(20),y=s(42))
         foot=tk.Frame(root,bg='#f4f5fa',height=s(82))
         foot.pack(side='bottom',fill='x')
-        self.note=label(foot,'多个标签用逗号分开。清空并保存可删除。',13)
+        self.note=label(foot,tr('多个标签用逗号分开。清空并保存可删除。'),13)
         self.note.place(x=s(18),y=s(13))
-        label(foot,'Tab 切换玩家　·　Ctrl + S 保存',12,'#63708a').place(x=s(18),y=s(42))
+        label(foot,tr('Tab 切换玩家　·　Ctrl + S 保存'),12,'#63708a').place(x=s(18),y=s(42))
         def button(x,w,text,cmd,primary=False):
             tk.Button(foot,text=text,command=cmd,relief='flat',font=font(14,True),cursor='hand2',
                       bg='#5948c9' if primary else 'white',fg='white' if primary else '#384567'
                       ).place(relx=1,x=-s(x),y=s(20),width=s(w),height=s(38))
-        button(252,90,'关闭',self.close)
-        button(150,131,'保存全部并关闭',lambda:self.save(True),True)
+        button(252,90,'Close' if LANG=='en' else '关闭',self.close)
+        button(150,131,tr('保存全部并关闭'),lambda:self.save(True),True)
         area=tk.Frame(root,bg='#f4f5fa')
         area.pack(fill='both',expand=True,padx=s(12),pady=s(4))
         head=tk.Frame(area,bg='#f4f5fa',height=s(30));head.pack(fill='x')
         for x,msg in zip((8,59,277,403),('关系','战网昵称 / 账号 ID','本局英雄','个人标签')):
-            label(head,msg,13,'#586483').place(x=s(x),y=s(4))
+            label(head,tr(msg) if LANG!="en" or msg!="关系" else "Side",13,'#586483').place(x=s(x),y=s(4))
         canvas=tk.Canvas(area,highlightthickness=0,bg='#f4f5fa')
         bar=ttk.Scrollbar(area,orient='vertical',command=canvas.yview)
         canvas.configure(yscrollcommand=bar.set)
@@ -64,10 +68,10 @@ class Editor:
             row.pack(fill='x',pady=(0,1))
             color='#087b68' if ally else '#be385a'
             tk.Frame(row,bg=color).place(x=0,y=0,width=s(3),relheight=1)
-            label(row,'队友' if ally else '对手',14,color,True).place(x=s(9),y=s(11))
+            label(row,tr('队友') if ally else ('Foe' if LANG=='en' else '对手'),14,color,True).place(x=s(9),y=s(11))
             label(row,n,14,bold=True).place(x=s(59),y=s(2),width=s(211))
             label(row,uid,11,'#63708a').place(x=s(59),y=s(24))
-            label(row,hero,14).place(x=s(277),y=s(11),width=s(123))
+            label(row,tr(hero),12 if LANG=='en' else 14).place(x=s(277),y=s(11),width=s(123))
             var=tk.StringVar(value=self.original.get(uid,''))
             entry=tk.Entry(row,textvariable=var,font=font(14),relief='flat',highlightthickness=1,
                            highlightbackground='#cdd4e6',highlightcolor='#5948c9',exportselection=False)
@@ -75,8 +79,8 @@ class Editor:
             entry.bind('<Control-a>',lambda e:(e.widget.select_range(0,'end'),'break')[-1])
             entry.bind('<FocusIn>',lambda e,r=row:ensure_visible(r))
             self.items[uid]=(n,var)
-            var.trace_add('write',lambda *_:self.note.config(text=f'待保存 {len(self.changes())} 位玩家',fg='#5948c9'))
-        if not roster:label(body,'本局没有其他可标记的真人账号').pack(pady=s(10))
+            var.trace_add('write',lambda *_:self.note.config(text=f'Unsaved edits · {len(self.changes())}' if LANG=='en' else f'待保存 {len(self.changes())} 位玩家',fg='#5948c9'))
+        if not roster:label(body,tr('本局没有其他可标记的真人账号')).pack(pady=s(10))
         root.protocol('WM_DELETE_WINDOW',self.close)
         root.bind('<Control-s>',lambda e:self.save(False))
         root.attributes('-topmost',True)
@@ -91,22 +95,22 @@ class Editor:
         try:
             with closing(reader.db()) as db:conflicts=reader.save_tags(db,changes)
             if conflicts:
-                lines='\n'.join(self.items[k][0]+'   '+(v or '（空）') for k,v in conflicts.items())
-                if messagebox.askyesno('标签已变化','其他窗口已更新以下标签，本次尚未保存。\n\n'+lines+
-                    '\n\n用本窗口的输入覆盖这些标签并保存吗？',parent=self.root,default='no'):
+                lines='\n'.join(self.items[k][0]+'   '+(v or tr('（空）')) for k,v in conflicts.items())
+                if messagebox.askyesno(tr('标签已变化'),tr('其他窗口已更新以下标签，本次尚未保存。')+'\n\n'+lines+
+                    '\n\n'+tr('用本窗口的输入覆盖这些标签并保存吗？'),parent=self.root,default='no'):
                     self.original.update(conflicts)
                     self.save(exit_after)
                 return
         except Exception as e:
-            messagebox.showerror('未保存',str(e),parent=self.root)
+            messagebox.showerror(tr('未保存'),tr(str(e)),parent=self.root)
             return
         for uid,_,after in changes:self.original[uid]=after
-        self.note.config(text=f'已保存 {len(changes)} 位玩家的标签' if changes else '没有待保存的修改',fg='#087b68')
+        self.note.config(text=(f'Saved tags · {len(changes)}' if LANG=='en' else f'已保存 {len(changes)} 位玩家的标签') if changes else tr('没有待保存的修改'),fg='#087b68')
         if exit_after:self.root.destroy()
 
     def close(self):
         if self.changes():
-            choice=messagebox.askyesnocancel('未保存的标签','保存修改后再关闭吗？',parent=self.root)
+            choice=messagebox.askyesnocancel(tr('未保存的标签'),tr('保存修改后再关闭吗？'),parent=self.root)
             if choice is None:return
             if choice:return self.save(True)
         self.root.destroy()

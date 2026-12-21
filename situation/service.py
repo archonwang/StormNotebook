@@ -10,6 +10,7 @@ import time
 import uuid
 
 import reader
+import i18n
 from . import stream
 
 # The inference buffers are shared by all evaluations, never by HTTP readers.
@@ -104,7 +105,7 @@ def review(uid):
                         "hint": "请确认程序已经完整解压，使用 64 位版本启动。",
                     }
             except Exception as exc:
-                print("录像分析未完成", type(exc).__name__, flush=True)
+                print(i18n.translate("录像分析未完成", i18n.language()), type(exc).__name__, flush=True)
     if best:
         return best
     if valid:
@@ -390,7 +391,7 @@ class Monitor:
             try:
                 self.watch(publish)
             except Exception as exc:
-                print("局势监控重试", type(exc).__name__, flush=True)
+                print(i18n.translate("局势监控重试", i18n.language()), type(exc).__name__, flush=True)
                 publish((dict(idle(True)[0], state="retry", label="等待游戏写入临时记录"), b"{}"))
                 self.changed.wait(2)
 
@@ -427,7 +428,7 @@ class Monitor:
                             pass
                         except Exception as exc:
                             active.publish("retry", "等待下一批完整事件")
-                            print("局势事件读取中断", type(exc).__name__, flush=True)
+                            print(i18n.translate("局势事件读取中断", i18n.language()), type(exc).__name__, flush=True)
                 elif active.missing is None:
                     active.missing = time.monotonic()
                 elif time.monotonic() - active.missing > 2:

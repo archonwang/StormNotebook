@@ -12,9 +12,8 @@ briefing=None
 SITUATION_ASSETS={f'/situation/{name}':(name+'.html','text/html') for name in ('overlay','analysis','widget')}
 SITUATION_ASSETS['/situation/preview']=SITUATION_ASSETS['/situation/overlay']
 SITUATION_ASSETS.update({f'/situation/{name}.js':(name+'.js','text/javascript') for name in ('overlay','analysis','widget','poll')})
-maps=dict(zip("Cursed Hollow|Dragon Shire|Battlefield of Eternity|Tomb of the Spider Queen|Garden of Terror|Infernal Shrines|Towers of Doom|Alterac Pass|Volskaya Foundry|Sky Temple|Braxis Holdout|Lost Cavern|Silver City|Industrial District|Braxis Outpost|Hanamura Temple|Warhead Junction|Blackheart's Bay|Haunted Mines|Sandbox (Volskaya Foundry)".split('|'),"诅咒谷 巨龙镇 永恒战场 蛛后墓 恐魔园 炼狱圣坛 末日塔 奥特兰克战道 沃斯卡娅铸造厂 天空殿 布莱克西斯禁区 失落洞窟 白银城 工业园区 布莱克西斯前哨 花村寺 弹头枢纽站 黑心湾 鬼灵矿 沙盒（沃斯卡娅铸造厂）".split()))
-heroes=json.loads((BASE/'heroes.json').read_text(encoding='utf8'))
-maps.update({'Sandbox (Cursed Hollow)':'沙盒（诅咒谷）','Checkpoint: Hanamura':'检查点：花村'})
+import i18n
+from i18n import heroes, maps
 modes={50001:'快速比赛',50021:'人机合作',50031:'乱斗活动',50041:'试玩',50051:'非排名征召',50061:'英雄联赛',50071:'团队联赛',50091:'风暴联赛',50101:'乱斗 ARAM'}
 modes[-1]='非匹配对局'
 def library():
@@ -121,6 +120,10 @@ def existing_instance():
             health = client.getresponse()
             if health.status != 200 or health.read(64) != b'"storm-notebook"':
                 return None
+            client.request('GET', '/language')
+            language = client.getresponse()
+            if language.status != 200 or language.read(32) not in (b'"en"', b'"zh-CN"'):
+                return 'outdated'
             client.request('GET', '/brief')
             return 'ready' if client.getresponse().status == 200 else 'outdated'
     except (OSError, HTTPException):
@@ -143,6 +146,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host')!=host:return self.send_error(403)
         path=self.path.partition('?')[0]
+        if path=='/i18n.js':return self.send(i18n.script(),'text/javascript')
+        if path=='/language':return self.send(i18n.language())
         if path in SITUATION_ASSETS:
             name,kind=SITUATION_ASSETS[path]
             return self.send((BASE/'situation'/name).read_bytes(),kind)
@@ -163,8 +168,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/software' and software:return self.send(software.status())
         if self.path=='/live' and watcher:return self.send(watcher.state())
         if self.path=='/obs/state':
-            from live import obs_state
-            return self.send(obs_state(watcher.panel if watcher else None))
+            from live import obs_state,display_panel
+            return self.send(obs_state(display_panel(watcher.panel) if watcher and watcher.panel else None))
         if self.path=='/updates' and post:
             with closing(db()) as c:rev=version(c)
             return self.send(dict(revision=rev,enabled=post.enabled,message=post.message,busy=status.get('busy',False)))
@@ -179,6 +184,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send((BASE/name).read_bytes(),mime)
     def do_POST(self):
         if self.headers.get('Host')!=host or self.headers.get('Origin')!=url:return self.send_error(403)
+        if self.path=='/language':
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=32:raise ValueError()
+                value=i18n.save(json.loads(self.rfile.read(size)))
+            except (ValueError,TypeError):return self.send_error(400)
+            except OSError:return self.send_error(500)
+            return self.send(value)
         if self.path=='/brief' and briefing:
             try:
                 size=int(self.headers.get('Content-Length','0'))
@@ -289,6 +302,8 @@ class LegacySource(BaseHTTPRequestHandler):
         self.end_headers()
 
 if __name__=='__main__':
+    lang=i18n.language()
+    def tr(key):return i18n.translate(key,lang)
     try:
         server=LocalServer(('127.0.0.1',18764),Handler)
     except OSError:
@@ -297,7 +312,7 @@ if __name__=='__main__':
             if '--test' not in sys.argv:webbrowser.open(url)
             sys.exit()
         if running=='outdated':
-            print('旧版小本本仍在运行，无法使用局中简报。请关闭所有小本本运行窗口，再双击新版的「启动风暴小本本.cmd」。',flush=True)
+            print(tr('旧版小本本仍在运行。请关闭所有小本本运行窗口，再双击新版的「启动风暴小本本.cmd」。'),flush=True)
             sys.exit(1)
         raise
     from live import Watcher
@@ -308,7 +323,7 @@ if __name__=='__main__':
     try:
         compat=LocalServer(('127.0.0.1',18647),LegacySource)
     except OSError:
-        print('旧直播地址被占用，请使用「局势直播」中的新地址。',flush=True)
+        print(tr('旧直播地址被占用，请使用「局势直播」中的新地址。'),flush=True)
     else:
         threading.Thread(target=compat.serve_forever,daemon=True,name='legacy-source').start()
     watcher=Watcher(library,maps,lambda:start_scan(True))
@@ -330,7 +345,7 @@ if __name__=='__main__':
         software.start()
         briefing.start()
     threading.Thread(target=start_services,daemon=True).start()
-    print('风暴小本本  '+url+'\n保持此窗口运行即可自动识别加载阵容并导入赛后录像。',flush=True)
+    print(tr('风暴小本本')+'  '+url+'\n'+tr('保持此窗口运行即可自动识别加载阵容并导入赛后录像。'),flush=True)
     if '--test' not in sys.argv:webbrowser.open(url)
     try:server.serve_forever()
     finally:briefing.close()

@@ -8,9 +8,11 @@ using System.Text;
 
 public class Row {
     public string name,tag,fav,ally,enemy,side;
+    public bool hasTag;
 }
 public class PanelData {
     public string title,subtitle;
+    public bool english;
     public Row[] rows;
     public int seconds;
 }
@@ -18,7 +20,7 @@ public class PanelData {
 public class BriefData {
     public string map,clock,notice;
     public int seconds,age;
-    public bool sample;
+    public bool sample,english;
     public int?[] frame;
     public int[] levels,alive;
 }
@@ -38,6 +40,7 @@ class BriefWindow:Form {
     BriefData data;
     float scale;
     int duration;
+    static readonly string[] factors={"Level","Structures","Lanes","Resources","Objective"};
     static readonly string[] dimensions={"等级","建筑","兵线","资源","机制"};
     protected override bool ShowWithoutActivation { get {return true;} }
     protected override CreateParams CreateParams {
@@ -73,6 +76,7 @@ class BriefWindow:Form {
     int S(float n){return (int)Math.Round(n*scale);}
     public void Present(BriefData packet,bool renderOnly){
         data=packet;
+        Text=data.english?"Storm Notebook · Match Brief":"风暴小本本 · 局势简报";
         var bounds=Screen.FromHandle(GetForegroundWindow()).Bounds;
         scale=renderOnly?1f:Math.Min((bounds.Width-12f)/W,Math.Max(0.9f,bounds.Height/1080f));
         int height=String.IsNullOrEmpty(data.notice)?H:83;
@@ -104,35 +108,36 @@ class BriefWindow:Form {
         int height=has?H:83;
         box(g,0,0,W,33,"#1a2943");
         box(g,0,0,4,33,data.sample?"#ffd279":"#65e3c2");
-        string map=String.IsNullOrEmpty(data.map)?"局势简报":data.map;
-        text(g,14,0,182,33,(data.sample?"示例  ·  ":"")+map,White,15,true);
+        bool en=data.english;
+        string map=String.IsNullOrEmpty(data.map)?(en?"Match brief":"局势简报"):data.map;
+        text(g,14,0,en?214:182,33,(data.sample&&!en?"示例  ·  ":"")+map,White,en?13:15,true);
         if(has){
             var v=data.frame;
             int age=data.age+(int)elapsed.Elapsed.TotalSeconds;
-            text(g,175,0,90,33,data.clock,White,16,true,1);
-            text(g,271,0,155,33,data.sample?"简报预览":(age==0?"刚刚更新":age+" 秒前更新"),age>=30?"#ffd279":Soft,13,false,2);
+            text(g,en?215:175,0,90,33,data.clock,White,16,true,1);
+            text(g,271,0,155,33,en?(data.sample?"Preview":age==0?"Just updated":age+"s ago"):data.sample?"简报预览":(age==0?"刚刚更新":age+" 秒前更新"),age>=30?"#ffd279":Soft,13,false,2);
             int score=v[0]??0;
-            string headline=score==0?"双方均势":(score>0?"蓝方":"红方")+"领先 "+Math.Abs(score)+" 分";
+            string headline=en?(score==0?"Even":(score>0?"Blue +":"Red +")+Math.Abs(score)):score==0?"双方均势":(score>0?"蓝方":"红方")+"领先 "+Math.Abs(score)+" 分";
             text(g,125,37,190,38,headline,score==0?White:score>0?Blue:Red,21,true,1);
             int left=76+Math.Max(-75,Math.Min(75,(int)(score*.76)));
             box(g,144,81,left,4,Blue);box(g,144+left,81,152-left,4,Red);
             box(g,219,78,2,10,White);
             for(int i=0;i<2;i++){
                 int x=i==0?14:300, align=i*2;
-                string caption=(i==0?"蓝方  ":"红方  ")+data.levels[i]+" 级";
+                string caption=en?(i==0?"Blue  Lv. ":"Red  Lv. ")+data.levels[i]:(i==0?"蓝方  ":"红方  ")+data.levels[i]+" 级";
                 text(g,x,38,126,29,caption,i==0?Blue:Red,18,true,align);
                 string threat=v[8+i].HasValue?v[8+i].Value+"%":"—";
-                text(g,x,68,126,25,"存活 "+data.alive[i]+"   威胁 "+threat,Soft,13,false,align);
+                text(g,x,68,126,25,en?data.alive[i]+" alive  Threat "+threat:"存活 "+data.alive[i]+"   威胁 "+threat,Soft,en?12:13,false,align);
             }
             for(int i=0;i<5;i++){
                 int x=10+i*85;int n=v[i+1]??0;
                 box(g,x,102,80,53,n>0?"#163451":n<0?"#41253a":"#202e45");
-                text(g,x,104,80,21,dimensions[i],Soft,12,false,1);
-                string value=n==0?"持平":(n>0?"蓝 +":"红 +")+Math.Abs(n);
+                text(g,x,104,80,21,en?factors[i]:dimensions[i],Soft,12,false,1);
+                string value=en?(n==0?"Even":(n>0?"Blue +":"Red +")+Math.Abs(n)):n==0?"持平":(n>0?"蓝 +":"红 +")+Math.Abs(n);
                 text(g,x,123,80,29,value,n>0?Blue:n<0?Red:White,15,true,1);
             }
         }else{
-            text(g,14,33,W-28,46,data.notice,White,16,true,1);
+            text(g,14,33,W-28,46,data.notice,White,en?14:16,true,1);
         }
         float remaining=Math.Max(0f,1f-(float)elapsed.Elapsed.TotalMilliseconds/duration);
         box(g,0,height-3,W*remaining,3,"#6ce0c5");
@@ -197,7 +202,7 @@ class Overlay:Form {
         FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
         AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;TopMost=true;
         Size=new Size(S(width),S(height));Location=new Point(bounds.Right-Width-10,bounds.Top+10);
-        Text="风暴小本本 · 对局浮窗";
+        Text=d.english?"Storm Notebook · Roster Overlay":"风暴小本本 · 对局浮窗";
         timer.Interval=Math.Max(1,d.seconds)*1000;
         timer.Tick+=(o,e)=>{Hide();timer.Stop();};
     }
@@ -231,27 +236,30 @@ class Overlay:Form {
         label(g,14,29,650,22,d.subtitle,soft,12);
         label(g,686,3,28,43,"×",white,23);
         box(g,0,54,width,26,"#344063");
-        label(g,14,54,253,26,"阵营     玩家 / 标签",white,13);
-        label(g,273,54,196,26,"常用英雄 · 出场数",white,13);
-        label(g,478,54,117,26,"同队 · 我的胜率",mint,13);
-        label(g,601,54,119,26,"对阵 · 我的胜率",red,13);
+        label(g,14,54,253,26,d.english?"Side     Player / Tags":"阵营     玩家 / 标签",white,13);
+        label(g,273,54,196,26,d.english?"Top heroes · Games":"常用英雄 · 出场数",white,13);
+        label(g,478,54,117,26,d.english?"My WR with":"同队 · 我的胜率",mint,13);
+        label(g,601,54,119,26,d.english?"My WR vs.":"对阵 · 我的胜率",red,13);
         int y=80;
         foreach(var r in d.rows){
             bool ally=r.side=="队友";
             string color=ally?mint:red;
             box(g,0,y,width,47,ally?"#193243":"#332439");
             box(g,0,y,3,47,color);
-            label(g,12,y,38,47,r.side,color,13,true);
+            label(g,12,y,38,47,d.english?(ally?"Ally":"Foe"):r.side,color,13,true);
             label(g,54,y+1,209,23,r.name,white,14,true);
-            label(g,54,y+24,209,21,r.tag,r.tag=="无标签"?soft:"#ffda88",13);
+            label(g,54,y+24,209,21,r.tag,!r.hasTag?soft:"#ffda88",13);
             string[] fav=r.fav.Split('\n');
             label(g,273,y+1,197,23,fav[0],white,13);
             if(fav.Length>1)label(g,273,y+24,197,21,fav[1],soft,13);
-            label(g,478,y,120,47,r.ally,ally?mint:soft,13,ally);
-            label(g,601,y,117,47,r.enemy,ally?soft:red,13,!ally);
+            label(g,478,y,120,47,d.english?r.ally.Replace(" games","").Replace(" game",""):r.ally,ally?mint:soft,13,ally);
+            label(g,601,y,117,47,d.english?r.enemy.Replace(" games","").Replace(" game",""):r.enemy,ally?soft:red,13,!ally);
             y+=48;
         }
-        label(g,14,y,width-20,30,(hot?"Alt + Shift + H 显示 / 隐藏":"在小本本中可重新显示")+
+        label(g,14,y,width-20,30,d.english?
+            (hot?"Alt + Shift + H to toggle":"Show again in Storm Notebook")+"   ·   Drag title to move   ·   "+
+            (d.seconds==0?"Manual hide":"Hides in "+d.seconds+"s")+"   ·   * Win rate uses decided games only":
+            (hot?"Alt + Shift + H 显示 / 隐藏":"在小本本中可重新显示")+
             "     拖动标题移动     "+(d.seconds==0?"手动隐藏":d.seconds+" 秒后隐藏")+"     * 场次含胜负未知，胜率仅计已结算",soft,12);
     }
     [STAThread] static void Main(string[] args){

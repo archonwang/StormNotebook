@@ -2,6 +2,7 @@ import os, subprocess, queue, time, json, hashlib, re, threading
 from collections import Counter
 from pathlib import Path
 from contextlib import closing
+import i18n
 from reader import BASE, DOTNET, db, dump, mpyq
 
 DLL=BASE/'vendor/HeroesDecode/tools/net10.0/any/Lobby.dll'
@@ -85,16 +86,42 @@ def summary(lobby,lib,config,title,preview=None):
         h=history.get(uid) if human else None
         rows.append(dict(side='队友' if p['team']==me['team'] else '对手',
             name=(p['name'] or uid) if human else '电脑 / 无账号',id=uid if human else '',
-            tag=lib['tags'].get(uid,'无标签') if human else '—',
+            hasTag=uid in lib['tags'],tag=lib['tags'].get(uid,'无标签') if human else '—',
             fav=favorites(h['hero']) if h else '—',
             ally=result(h['ally']) if h else '—',enemy=result(h['enemy']) if h else '—',
             counts=[h['ally'],h['enemy']] if h else []))
     return dict(title=('历史预览' if preview else '本局阵容')+'   ·   '+title+'   ·   '+me['name'],
                 subtitle=('仅当前账号' if current else '合并目录账号')+'   /   全部模式   /   '+me['id']+
                 ('   /   '+preview['date'][:16]+' 之前' if preview else ''),
+                account=me['id'],before=preview['date'][:16] if preview else '',
                 map=title,player=me['name'],preview=preview is not None,scope=config['scope'],
                 personal=dict(fav=favorites(my_heroes),mapRecord=result(my_map),overall=result(my_record)),
                 rows=rows,seconds=config['seconds'])
+
+def display_panel(panel):
+    # Keep raw team/map keys for filtering and animation selection. Never
+    # translate a player name or a user-entered tag, even if it matches a key.
+    if not panel or i18n.language()!='en':
+        return panel
+    def record(value):
+        return value.replace(' 局',' game' if value.startswith('1 局') else ' games')
+    def favorites(value):
+        return '\n'.join(i18n.EN.get(hero,hero)+sep+n for line in value.split('\n')
+                         for hero,sep,n in [line.partition(' × ')])
+    rows=[]
+    for r in panel['rows']:
+        rows.append(dict(r,name=r['name'] if r['id'] else 'AI / No account',
+                         tag=r['tag'] if r.get('hasTag') or not r['id'] else 'No tags',
+                         fav=favorites(r['fav']),ally=record(r['ally']),enemy=record(r['enemy'])))
+    p=panel['personal']
+    personal=dict(fav=favorites(p['fav']),mapRecord=record(p['mapRecord']),overall=record(p['overall']))
+    title='Preview' if panel['preview'] else 'Lineup'
+    scope='Current account' if panel['scope']=='current' else 'All local accounts'
+    suffix='   /   Before '+panel['before'] if panel['before'] else ''
+    return dict(panel,english=True,rows=rows,personal=personal,
+                title='   ·   '.join((title,i18n.EN.get(panel['map'],panel['map']),panel['player'])),
+                subtitle=scope+'   /   All modes   /   '+panel['account']+suffix)
+
 
 def obs_state(panel):
     """Construct the broadcast response from an explicit list of display fields."""
@@ -159,7 +186,7 @@ class Watcher:
         self.commands.put('config')
 
     def state(self):
-        return dict(config=self.config,message=self.message,panel=self.panel,directory=str(self.directory))
+        return dict(config=self.config,message=self.message,panel=display_panel(self.panel),directory=str(self.directory))
 
     def close(self):
         if self.proc:
@@ -182,7 +209,7 @@ class Watcher:
         panel['opening']=self.opening
         self.panel=panel
         self.proc=subprocess.Popen([str(BASE/'Overlay.exe')],stdin=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
-        self.proc.stdin.write((dump(panel)+'\n').encode())
+        self.proc.stdin.write((dump(display_panel(panel))+'\n').encode())
         self.proc.stdin.flush()
         self.message='正在展示历史预览' if preview else '已识别本局 · '+time.strftime('%H:%M:%S')
 

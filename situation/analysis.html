@@ -25,6 +25,10 @@ td .goto:hover{text-decoration:underline}.badge{font-size:12px;border-radius:4px
 @media(max-width:1140px){header>div,main{padding-left:18px;padding-right:18px}.top{grid-template-columns:350px minmax(0,1fr)}.live{justify-content:center;padding:12px}.toolbar{gap:9px}.plotCard{padding:14px}#jump{display:none}.split{grid-template-columns:1fr 1fr}.controls{gap:7px}#name{font-size:19px}}
 @media(max-width:935px){.top,.split{grid-template-columns:1fr}.top .live{justify-self:stretch}.live>.spread{max-width:352px}.controls{flex-wrap:wrap}#seek{order:10;min-width:100%}.cards{grid-template-columns:repeat(2,1fr)}#jump{display:block;margin-left:auto}header .mini{display:none}.tabs{gap:17px}.toolbar .end{margin-left:0}.controls .muted{font-size:12px}.row{gap:8px}}
 @media(max-width:630px){.brand{font-size:15px}.brand svg{width:23px}header>div,main{padding-left:11px;padding-right:11px}header>div{height:55px;gap:17px;justify-content:space-between}#smallLink{display:none}.tabs{gap:13px}.tabs button{font-size:13px}.toolbar{margin:14px 0}.card{padding:12px}.plotCard{padding:12px 8px}.controls{gap:7px;padding:10px}.controls button,.controls select{font-size:12px;padding:5px}.controls #play{min-width:45px}#jump{display:none}#game{width:100%;flex-basis:100%}#name{font-size:18px}#meta{font-size:12px}#now{font-size:18px}.big{font-size:21px}.scroller table{font-size:12px}td,th{padding:8px}.cards{gap:8px}.cards .card{padding:10px}.legend{gap:8px}.legend span{font-size:11px}#areas{height:43px}.card h2{font-size:15px}footer{font-size:12px}.end{margin-left:0}}
+html:lang(en) .spread,html:lang(en) .flex,html:lang(en) .controls{flex-wrap:wrap}
+html:lang(en) #jump{width:214px;max-width:100%}
+html:lang(en) .axis{font-size:12px}
+html:lang(en) #areas button{white-space:nowrap}
 </style></head><body>
 <header><div><div class="brand flex"><svg viewBox="0 0 32 32"><path fill="#67dbff" d="M16 0 1 9l5 15 10 8-3-12-6-8Z"/><path fill="#5084c5" d="m20 3 11 6-4 15-9 7 6-17Z"/><path fill="#e6f5ff" d="m17 7-6 8 6 9 5-9Z"/></svg>风暴小本本</div><div class="tabs" id="pages"><button class="active" id="follow">跟随实时</button></div><span class="end" id="status" style="font-size:13px;color:#9cdcff">正在连接</span><a href="/situation/overlay" id="smallLink" target="_blank" rel="noopener">直播源 ↗</a></div></header>
 <main>
@@ -53,4 +57,4 @@ td .goto:hover{text-decoration:underline}.badge{font-size:12px;border-radius:4px
 <section class="card" id="part3" hidden><div class="spread"><h2>每 5 秒的分数</h2><span id="nFrames" class="mini"></span></div><div id="frames"></div></section>
 </div>
 <footer>仅使用游戏临时事件　·　每 5 秒一个时点，随游戏写入分批更新</footer></main>
-<script src="/situation/poll.js"></script><script src="/situation/analysis.js"></script></body></html>
+<script src="/i18n.js"></script><script src="/situation/poll.js"></script><script src="/situation/analysis.js"></script></body></html>
