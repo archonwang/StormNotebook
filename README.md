@@ -102,4 +102,8 @@
 
 ![黑心湾赛前阵容直播画面，使用示例数据](docs/broadcast.jpg)
 
+## 贡献者
+
+感谢 [@0v0orange](https://github.com/0v0orange) 在 [PR #1](https://github.com/worcher/StormNotebook/pull/1) 中贡献了**综合局势游戏浮窗**。玩家可以把浮窗拖到合适的位置，调整大小和不透明度，锁定后仍能点击下方的游戏画面。
+
 [常见问题](docs/使用指南.md) · [从源码运行与打包](CONTRIBUTING.md) · [第三方组件](THIRD_PARTY.md) · [MIT 许可](LICENSE)

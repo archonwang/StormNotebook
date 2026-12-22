@@ -91,4 +91,8 @@ For a manual upgrade, get the Windows ZIP from [GitHub Releases](https://github.
 
 Keep the original replays separately. If the path changed, use **Replay Library → Save & scan**. Only use manual copying as a last resort with a fresh, empty installation. [Migration rules and recovery](docs/User-Guide.md#manual-updates-and-migration) cover both methods.
 
+## Contributors
+
+Thanks to [@0v0orange](https://github.com/0v0orange) for contributing the **in-game advantage overlay** in [PR #1](https://github.com/worcher/StormNotebook/pull/1). You can move it, resize it and adjust its opacity. Once locked, it lets clicks pass through to the game.
+
 [User guide](docs/User-Guide.md) · [Build and packaging notes in Chinese](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY.md) · [MIT license](LICENSE)

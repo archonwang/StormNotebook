@@ -1,5 +1,20 @@
 [
   {
+    "kind": "preview",
+    "version": "preview",
+    "date": "2026-12-22",
+    "zh-CN": [
+      "综合局势游戏浮窗",
+      "感谢 @0v0orange 在 PR #1 中贡献了这款浮窗。无需开启直播，就能在游戏中持续查看双方优势、临场发挥和终局威胁度。",
+      "在「对局浮窗」中勾选「对局中自动显示」。点击「预览并拖动」调整位置、宽度和不透明度。锁定后，鼠标可以穿透浮窗操作游戏。"
+    ],
+    "en": [
+      "In-game advantage overlay",
+      "Thanks to @0v0orange for contributing this overlay in PR #1. You can track team advantage, performance and core threat during a match without streaming.",
+      "Under Roster Overlay, select “Show automatically during matches”. Choose “Preview and drag” to adjust the position, width and opacity. Once locked, the overlay lets clicks pass through to the game."
+    ]
+  },
+  {
     "version": "1.2.4",
     "date": "2026-12-22",
     "zh-CN": [
