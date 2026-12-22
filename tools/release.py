@@ -17,7 +17,7 @@ ENGINE = ROOT / '.build/python'
 BRIDGE = 'vendor/HeroesDecode/tools/net10.0/any'
 PROGRAM = """
     app.py reader.py migration.py live.py chat.py postgame.py choose_folder.py tag_editor.py updater.py launcher.py version.txt
-    index.html app.js style.css heroes.json i18n.py i18n.js en.json obs.html obs.js obs-scenes.js obs-tracks.js obs.css
+    index.html app.js style.css favicon.ico heroes.json hero-portraits.json hero-attributes.json i18n.py i18n.js en.json obs.html obs.js obs-scenes.js obs-tracks.js obs.css
 """.split()
 PROGRAM += ['situation/'+n for n in '''
     __init__.py service.py stream.py brief.py analysis.html analysis.js overlay.html overlay.js widget.html widget.js poll.js
@@ -127,6 +127,10 @@ def migration_note(doc):
     return guide_text('# 风暴小本本 · ' + heading[3:] + body.split('\n## ', 1)[0].rstrip() + '\n')
 
 
+def hero_assets():
+    return {p.relative_to(ROOT).as_posix(): p for p in (ROOT / 'assets/heroes').rglob('*.png')}
+
+
 def windows(deps=None):
     result = files(COMMON)
     result['先看这里.txt'] = START.encode('utf-8-sig')
@@ -140,6 +144,7 @@ def windows(deps=None):
     result['手动更新与数据迁移.txt'] = migration_note(doc)
     app = files(PROGRAM)
     app.update(dependencies() if deps is None else deps)
+    app.update(hero_assets())
     app['portable.flag'] = b'StormNotebook'
     result.update({'program/'+name: file for name,file in app.items()})
     return result
@@ -270,7 +275,7 @@ if __name__=='__main__':
     OUT.mkdir(parents=True,exist_ok=True)
     deps=dependencies()
     portable=windows(deps)
-    archives=[archive('source',source(deps)),archive('windows-x64',portable)]
+    archives=[archive('source',{**source(deps),**hero_assets()}),archive('windows-x64',portable)]
     (OUT/'SHA256SUMS.txt').write_text(''.join(
         hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in archives),encoding='ascii')
     (OUT/'User-Guide.md').write_bytes((ROOT/'docs/User-Guide.md').read_bytes())

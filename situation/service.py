@@ -397,6 +397,7 @@ class Monitor:
 
     def watch(self, publish):
         active = None
+        problem = ""
         previous = stream.inventory(stream.TEMP)
         while not self.changed.is_set():
             slots = stream.inventory(stream.TEMP)
@@ -424,11 +425,15 @@ class Monitor:
                     if active.status["state"] != "ended":
                         try:
                             active.update(slots[active.folder])
+                            problem = ""
                         except OSError:
                             pass
                         except Exception as exc:
                             active.publish("retry", "等待下一批完整事件")
-                            print(i18n.translate("局势事件读取中断", i18n.language()), type(exc).__name__, flush=True)
+                            note = i18n.translate("局势事件读取中断", i18n.language())+f" {type(exc).__name__}: {exc}"
+                            if note != problem:
+                                problem = note
+                                print(note, flush=True)
                 elif active.missing is None:
                     active.missing = time.monotonic()
                 elif time.monotonic() - active.missing > 2:

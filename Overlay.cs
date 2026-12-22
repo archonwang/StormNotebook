@@ -1,19 +1,27 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 using System.Threading;
 using System.Text;
 
+public class Fav {
+    public string name,slug;
+    public int count;
+}
 public class Row {
-    public string name,tag,fav,ally,enemy,side;
+    public string name,tag,fav,ally,enemy,side,hero;
     public bool hasTag;
+    public Fav[] favs;
 }
 public class PanelData {
     public string title,subtitle;
     public bool english;
     public Row[] rows;
+    public Row me;
     public int seconds;
 }
 
@@ -192,11 +200,18 @@ class Overlay:Form {
     float scale;
     int height;
     bool hot;
+    readonly Dictionary<string,Bitmap> heroImages=new Dictionary<string,Bitmap>();
+    static readonly string heroDir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","heroes","leaderboard");
+    // 优先使用本机素材目录，缺失时回退到随程序发布的副本。
+    static readonly string[] targetDirs={
+        @"D:\My Documents\GitHub\heroes-images\heroesimages\heroportraits",
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","heroes","target")
+    };
     System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
-    const int width=722;
+    const int width=726;
     const string white="#f1f4ff",soft="#b5c3dd",mint="#78ecd0",red="#ff9bac";
     public Overlay(PanelData data){
-        d=data; height=110+48*d.rows.Length;
+        d=data; height=110+48*(d.rows.Length+(d.me!=null?1:0));
         var bounds=Screen.FromHandle(GetForegroundWindow()).WorkingArea;
         scale=Math.Min(Math.Min((bounds.Width-20f)/width,(bounds.Height-20f)/height),Math.Max(1f,bounds.Height/1060f));
         FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
@@ -221,6 +236,42 @@ class Overlay:Form {
     }
     protected override void OnMouseDown(MouseEventArgs e){if(e.X>S(width-50)&&e.Y<S(52))Hide();}
     int S(int n){return (int)Math.Round(n*scale);}
+    Bitmap Hero(string slug){
+        if(string.IsNullOrEmpty(slug))return null;
+        Bitmap image;
+        if(heroImages.TryGetValue(slug,out image))return image;
+        string path=Path.Combine(heroDir,slug+".png");
+        try{
+            image=File.Exists(path)?new Bitmap(path):null;
+        }catch(Exception){
+            image=null;
+        }
+        heroImages[slug]=image;
+        return image;
+    }
+    Bitmap Target(string slug){
+        if(string.IsNullOrEmpty(slug))return null;
+        string key="t:"+slug;
+        Bitmap image;
+        if(heroImages.TryGetValue(key,out image))return image;
+        image=null;
+        try{
+            foreach(var dir in targetDirs){
+                string path=Path.Combine(dir,"ui_targetportrait_hero_"+slug+".png");
+                if(File.Exists(path)){image=new Bitmap(path);break;}
+            }
+        }catch(Exception){
+            image=null;
+        }
+        heroImages[key]=image;
+        return image;
+    }
+    // 少数英雄的 TargetPortrait 与常用英雄图文件名不同，这里做别名映射。
+    static string Leaderboard(string slug){
+        if(slug=="d2amazonf")return "amazon";
+        if(slug=="nexus2")return "nexushunter";
+        return slug;
+    }
     void box(Graphics g,int x,int y,int w,int h,string color){
         using(var b=new SolidBrush(ColorTranslator.FromHtml(color)))g.FillRectangle(b,S(x),S(y),S(x+w)-S(x),S(y+h)-S(y));
     }
@@ -232,28 +283,54 @@ class Overlay:Form {
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;
         box(g,0,0,width,height,"#141c34");
-        label(g,14,3,648,26,d.title,white,16,true);
-        label(g,14,29,650,22,d.subtitle,soft,12);
-        label(g,686,3,28,43,"×",white,23);
+        label(g,14,3,width-74,26,d.title,white,16,true);
+        label(g,14,29,width-72,22,d.subtitle,soft,12);
+        label(g,width-36,3,28,43,"×",white,23);
         box(g,0,54,width,26,"#344063");
-        label(g,14,54,253,26,d.english?"Side     Player / Tags":"阵营     玩家 / 标签",white,13);
-        label(g,273,54,196,26,d.english?"Top heroes · Games":"常用英雄 · 出场数",white,13);
-        label(g,478,54,117,26,d.english?"My WR with":"同队 · 我的胜率",mint,13);
-        label(g,601,54,119,26,d.english?"My WR vs.":"对阵 · 我的胜率",red,13);
+        label(g,12,54,240,26,d.english?"Side     Player / Tags":"阵营     玩家 / 标签",white,13);
+        label(g,258,54,64,26,d.english?"Hero":"当前英雄",white,12.5f);
+        label(g,328,54,136,26,d.english?"Top heroes · Games":"常用英雄 · 出场数",white,12.5f);
+        label(g,470,54,116,26,d.english?"My WR with":"同队 · 我的胜率",mint,12.5f);
+        label(g,592,54,122,26,d.english?"My WR vs.":"对阵 · 我的胜率",red,12.5f);
         int y=80;
-        foreach(var r in d.rows){
-            bool ally=r.side=="队友";
-            string color=ally?mint:red;
-            box(g,0,y,width,47,ally?"#193243":"#332439");
+        var list=d.rows;
+        if(d.me!=null){
+            list=new Row[d.rows.Length+1];
+            list[0]=d.me;
+            Array.Copy(d.rows,0,list,1,d.rows.Length);
+        }
+        foreach(var r in list){
+            bool me=r.side=="我";
+            bool ally=me||r.side=="队友";
+            string color=me?"#ffda88":(ally?mint:red);
+            box(g,0,y,width,47,me?"#1c2c4a":(ally?"#193243":"#332439"));
             box(g,0,y,3,47,color);
-            label(g,12,y,38,47,d.english?(ally?"Ally":"Foe"):r.side,color,13,true);
-            label(g,54,y+1,209,23,r.name,white,14,true);
-            label(g,54,y+24,209,21,r.tag,!r.hasTag?soft:"#ffda88",13);
+            label(g,12,y,38,47,me?(d.english?"You":"我"):d.english?(ally?"Ally":"Foe"):r.side,color,13,true);
+            label(g,52,y+1,194,23,r.name,white,14,true);
+            label(g,52,y+24,194,21,r.tag,!r.hasTag?soft:"#ffda88",13);
+            var pick=Hero(Leaderboard(r.hero));
+            if(pick!=null)g.DrawImage(pick,S(261),S(y+7),S(57),S(32));
+            else label(g,258,y,64,47,"—",soft,13);
             string[] fav=r.fav.Split('\n');
-            label(g,273,y+1,197,23,fav[0],white,13);
-            if(fav.Length>1)label(g,273,y+24,197,21,fav[1],soft,13);
-            label(g,478,y,120,47,d.english?r.ally.Replace(" games","").Replace(" game",""):r.ally,ally?mint:soft,13,ally);
-            label(g,601,y,117,47,d.english?r.enemy.Replace(" games","").Replace(" game",""):r.enemy,ally?soft:red,13,!ally);
+            bool drawn=false;
+            if(r.favs!=null&&r.favs.Length>0){
+                int heroX=328;
+                foreach(var item in r.favs){
+                    if(item==null)continue;
+                    var image=Target(item.slug);
+                    if(image==null)continue;
+                    g.DrawImage(image,S(heroX),S(y+7),S(32),S(32));
+                    label(g,heroX+32,y+7,36,32,"×"+item.count,soft,11);
+                    heroX+=68;
+                    drawn=true;
+                }
+            }
+            if(!drawn){
+                label(g,328,y+1,132,23,fav[0],white,12.5f);
+                if(fav.Length>1)label(g,328,y+24,132,21,fav[1],soft,12.5f);
+            }
+            label(g,470,y,116,47,me?r.ally:(d.english?r.ally.Replace(" games","").Replace(" game",""):r.ally),me?white:(ally?mint:soft),me?12.5f:13,ally&&!me);
+            label(g,592,y,122,47,me?r.enemy:(d.english?r.enemy.Replace(" games","").Replace(" game",""):r.enemy),me?soft:(ally?soft:red),me?12.5f:13,!me&&!ally);
             y+=48;
         }
         label(g,14,y,width-20,30,d.english?

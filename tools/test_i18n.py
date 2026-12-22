@@ -111,7 +111,7 @@ class LanguageTests(unittest.TestCase):
         self.assertIn('Haunted Mines',translated['title'])
         public = live.obs_state(translated)['overlay']
         self.assertEqual(public['map'],'鬼灵矿')
-        self.assertEqual(set(public['rows'][0]),{'side','name','fav','ally','enemy'})
+        self.assertEqual(set(public['rows'][0]),{'side','name','fav','favs','ally','enemy'})
         for private in (*ids,'无标签','private-path'):
             self.assertNotIn(private,reader.dump(public))
         i18n.save('zh-CN')

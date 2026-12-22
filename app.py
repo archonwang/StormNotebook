@@ -14,6 +14,7 @@ SITUATION_ASSETS['/situation/preview']=SITUATION_ASSETS['/situation/overlay']
 SITUATION_ASSETS.update({f'/situation/{name}.js':(name+'.js','text/javascript') for name in ('overlay','analysis','widget','poll')})
 import i18n
 from i18n import heroes, maps
+portraits=json.loads((BASE/'hero-portraits.json').read_text(encoding='utf8'))
 modes={50001:'快速比赛',50021:'人机合作',50031:'乱斗活动',50041:'试玩',50051:'非排名征召',50061:'英雄联赛',50071:'团队联赛',50091:'风暴联赛',50101:'乱斗 ARAM'}
 modes[-1]='非匹配对局'
 def library():
@@ -41,7 +42,8 @@ def library():
     install,database=database_paths()
     return dict(games=sorted(games.values(),key=lambda x:x['date'],reverse=True),tags=tags,errors=errors,total=total,
                 migration=dict(directory=str(install),atRoot=database.parent==install),
-                root=folder,revision=revision,configured=ready,detected=not ready and Path(folder).is_dir())
+                root=folder,revision=revision,configured=ready,detected=not ready and Path(folder).is_dir(),
+                heroPortraits=portraits)
 
 host='127.0.0.1:18764'
 url='http://'+host
@@ -174,7 +176,13 @@ class Handler(BaseHTTPRequestHandler):
             with closing(db()) as c:rev=version(c)
             return self.send(dict(revision=rev,enabled=post.enabled,message=post.message,busy=status.get('busy',False)))
         if self.path=='/health':return self.send('storm-notebook')
-        static={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css')}
+        hero_asset=re.fullmatch(r'/heroes/(avatar|badge|micro|leaderboard|target)/([a-z0-9]+)\.png',self.path.split('?',1)[0])
+        if hero_asset:
+            path=BASE/'assets/heroes'/hero_asset[1]/(hero_asset[2]+'.png')
+            if not path.is_file():return self.send_error(404)
+            return self.send(path.read_bytes(),'image/png')
+        static={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),
+                '/favicon.ico':('favicon.ico','image/x-icon')}
         static.update({'/obs':('obs.html','text/html'),'/obs/':('obs.html','text/html'),
                        '/obs/tracks.js':('obs-tracks.js','text/javascript'),
                        '/obs/scenes.js':('obs-scenes.js','text/javascript'),

@@ -103,7 +103,7 @@ def check():
         private = 'private-example'
         panel = dict(map='花村寺', player='Demo', preview=True, scope='all', seconds=0,
                      rows=[dict(side='队友', name='Player', tag=private, id=private,
-                                ally='—', enemy='—', fav='—')])
+                                ally='—', enemy='—', fav='—', favs=[])])
         assert private not in reader.dump(live.obs_state(panel))
     print('OK: setup, database, chat and OBS privacy')
 

@@ -27,7 +27,13 @@
 !/index.html
 !/app.js
 !/style.css
+!/favicon.ico
 !/heroes.json
+!/hero-portraits.json
+!/hero-attributes.json
+!/assets/
+!/assets/heroes/
+!/assets/heroes/**
 !/obs.html
 !/obs.js
 !/obs.css
