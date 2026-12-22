@@ -22,7 +22,7 @@ BACKEND = """
     updater.py launcher.py i18n.py project_paths.py
 """.split()
 BACKEND += ['situation/'+n for n in '''
-    __init__.py service.py stream.py brief.py
+    __init__.py service.py stream.py brief.py hud.py
     model/rules.json model/create.txt model/convert.txt model/travel.txt model/more45_broad.txt
     model/more45_push.txt model/surv.npy model/surv_new.npy
 '''.split()]
@@ -56,7 +56,7 @@ SOURCE = COMMON + list(PROGRAM.values()) + list(PREVIEWS) + """
     src/native/Chat.cs src/native/Lobby.cs src/native/Overlay.cs src/native/Bridge.csproj
     tools/build_obs_tracks.py tools/build.ps1 tools/release.py tools/python.ps1 tools/extract_msi.py
     tests/smoke.py tests/test_i18n.py tests/test_migration.py tests/test_updates.py
-    tests/test_situation.py tests/test_brief.py tests/test_layout.py
+    tests/test_situation.py tests/test_brief.py tests/test_hud.py tests/test_layout.py
 """.split()
 START = f"""风暴小本本  v{VERSION}  |  Windows x64
 
