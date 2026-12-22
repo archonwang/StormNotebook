@@ -1,0 +1,138 @@
+[
+  {
+    "version": "1.2.4",
+    "date": "2026-12-22",
+    "zh-CN": [
+      "极简直播样式与独立的版本更新页",
+      "局势直播新增 352 × 40 的极简样式。平时只显示一行综合局势，临场发挥突变或终局威胁度明显变化时，短暂显示变化幅度和趋势。默认仍用经典样式，浏览器源地址不变。",
+      "自己参赛时，己方显示为蓝色，位置跟随出生侧。直播、局中简报和赛后分析沿用同一视角。观战或无法确定己方时保持左蓝右红。",
+      "局中简报快捷键固定为 Ctrl + F8。升级或合并旧数据时自动替换旧键位，保留开关和显示时长。",
+      "左侧新增「版本更新」，集中提供自动更新、手动检查、备用下载和旧版数据合并。各版本的中英文更新记录可离线查看。"
+    ],
+    "en": [
+      "Minimal stream overlay and a dedicated Updates page",
+      "The new 352 × 40 Minimal overlay normally shows the overall advantage in one line. It briefly highlights performance swings and changes in core threat. Classic remains the default. Both styles use the same browser source URL.",
+      "Your team appears in blue on its starting side in the stream overlay, match brief and post-game analysis. When spectating or when your side is unknown, blue stays on the left.",
+      "The match brief now uses Ctrl + F8. Updates and library imports replace older shortcuts and preserve the on/off setting and display duration.",
+      "Open Updates in the sidebar for automatic updates, manual checks, the download mirror and library merging. You can read release notes in English or Simplified Chinese offline."
+    ]
+  },
+  {
+    "version": "1.2.3",
+    "date": "2026-12-21",
+    "zh-CN": [
+      "中英文切换与源码包修复",
+      "首次启动跟随 Windows 界面语言。导入页和主界面右上角可以切换简体中文与 English，小本本会记住选择。",
+      "赛后分析、直播浏览器源和浮窗同步支持双语。昵称、标签和聊天保留原文。",
+      "新增英文启动脚本、使用指南和示例截图。中英文脚本共用同一份本机记录。",
+      "修复源码包缺少录像解析依赖导致的启动失败。随包附带运行库，打包时自动验证依赖加载、空库启动和数据迁移。"
+    ],
+    "en": [
+      "Language switching and a complete source bundle",
+      "The first launch follows the Windows display language. Choose English or Simplified Chinese during setup or in the main window. The app remembers your choice.",
+      "Post-game analysis, stream sources and overlays follow the selected language. Player names, tags and chat stay in their original language.",
+      "Added an English launcher, guide and screenshots. Both launchers share the same local library.",
+      "Fixed startup failures caused by missing replay dependencies. Packaging now tests the bundled runtime, an empty library and data migration."
+    ]
+  },
+  {
+    "version": "1.2.2",
+    "date": "2026-12-20",
+    "zh-CN": [
+      "局中简报与旧版数据合并",
+      "新增局中简报，默认按 Ctrl + F8 查看双方等级、存活人数、综合局势、五项优势和终局威胁。支持显示 3、5 或 8 秒，再按刷新。",
+      "简报允许鼠标穿透，关闭直播也可使用。对局尚未开门、数据过期或地图暂不支持时给出提示。",
+      "新增夸克网盘备用下载和旧版数据合并。先预览，再备份当前库，按对局去重、合并玩家标签并补齐空缺设置。",
+      "修复重复启动造成的端口冲突、简报连接失败和下拉框空白。兼容的后台可直接复用，断线后可重新连接。"
+    ],
+    "en": [
+      "Match brief and library merging",
+      "Added a match brief with levels, heroes alive, overall advantage, five contributing factors and core threat. Ctrl + F8 was the default shortcut. Choose 3, 5 or 8 seconds and press again to refresh.",
+      "The brief accepts clicks through to the game and works with streaming off. It reports closed gates, stale data and unsupported maps.",
+      "Added a Quark Drive mirror and library merging. Preview changes before backing up the current library, deduplicating matches, combining tags and filling missing settings.",
+      "Fixed port conflicts, disconnected briefs and empty menus after duplicate launches. Compatible background instances are reused and disconnected clients can reconnect."
+    ]
+  },
+  {
+    "version": "1.2.1",
+    "date": "2026-12-20",
+    "zh-CN": [
+      "局势直播、终局回顾与赛后分析",
+      "在对局详情中打开「分析该局」，从原录像还原整局走势。支持播放、拖动时间轴和按事件跳转，无需事先开启直播。",
+      "时点拆解可对比等级、建筑、兵线、资源和机制。机会结算展示预期与实际收益，终局威胁度估计双方未来 45 秒内的获胜机会。",
+      "OBS 和哔哩哔哩直播姬可使用 352 × 240 的局势小窗。开门前保持透明，开门后显示地图和局势，支持 15 张地图。",
+      "终局回顾可选 8 项曲线，默认展示 20 秒。支持预览终局、测试全程和清屏，真实对局开始后自动接管直播源。",
+      "赛前私人浮窗默认显示时长从 45 秒调整为 30 秒，保留其他时长和手动隐藏设置。"
+    ],
+    "en": [
+      "Live analysis, match recaps and post-game review",
+      "Open a match from Match History to reconstruct its timeline from the replay. Play, scrub or jump to an event even if streaming was off.",
+      "Compare levels, structures, lanes, resources and objectives at each point. Review expected and actual gains and each team's estimated chance of winning in the next 45 seconds.",
+      "Added a 352 × 240 scoreboard for OBS and Bilibili Live on 15 maps. The source stays transparent until the gates open, then shows the map and live scores.",
+      "Choose from eight recap charts with a default duration of 20 seconds. Preview the recap, test a full match or clear the source. Real matches take priority.",
+      "Reduced the default pregame overlay duration from 45 to 30 seconds. Other durations and manual hiding were preserved."
+    ]
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-12-20",
+    "kind": "intermediate",
+    "zh-CN": [
+      "局势监控接入主程序",
+      "在主程序中开关局势直播、复制浏览器源地址或打开完整分析。首次使用默认关闭，后续记住设置。",
+      "新增综合局势、五项优势、临场发挥和终局威胁度展示。实时监控和历史录像可以分别查看，互不影响。"
+    ],
+    "en": [
+      "Live monitoring in the main app",
+      "Turn live analysis on or off, copy the browser source URL or open detailed analysis from the main app. The switch starts off and remembers your choice.",
+      "Added overall advantage, five contributing factors, performance and core threat. Reviewing a saved match leaves the live feed untouched."
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "date": "2026-12-15",
+    "zh-CN": [
+      "直播背景修复与自动更新改进",
+      "修复直播姬采集时的背景透明问题。地图开场和赛前阵容使用深色背景，倒计时结束或清屏后整块消失。",
+      "自动更新可选开启。启动时和每隔 6 小时检查 GitHub 正式版，后台下载并校验，下次启动切换。支持重试、取消、跳过和启动失败回退。",
+      "修复部分 Windows 环境下的证书链验证问题。连接中断或超时会自动重试一次，并区分证书、域名解析、请求限额和安装包问题。"
+    ],
+    "en": [
+      "Stream background and update reliability",
+      "Fixed transparent backgrounds in Bilibili Live. The map intro and pregame roster use a dark background and disappear together when cleared or timed out.",
+      "Optional automatic updates check GitHub on startup and every six hours. Packages download and verify in the background, then activate on restart. Retry, cancel, skip and startup rollback are supported.",
+      "Fixed certificate chain checks on some Windows systems. Interrupted checks retry once and report distinct certificate, DNS, rate limit and package errors."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-15",
+    "kind": "intermediate",
+    "zh-CN": [
+      "加入可选的自动更新",
+      "首次设置时可选择自动检查更新，默认关闭。安装完成后在下次启动时启用新版。",
+      "为赛前阵容表和地图开场添加深色实底，改善直播间文字的可读性。"
+    ],
+    "en": [
+      "Optional automatic updates",
+      "Added an opt-in update check during setup. Installed versions activate on the next launch.",
+      "Added a solid dark background to the pregame roster and map intro to improve readability on stream."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-14",
+    "zh-CN": [
+      "首个版本上线",
+      "导入本地录像，按玩家、英雄、地图和组队情况查看战绩，按时间筛选对局并回看双方聊天。",
+      "赛前私人浮窗展示相遇记录、常用英雄和标签。赛后可以批量编辑玩家标签。",
+      "为 OBS 提供独立的赛前阵容画面和地图开场动画，观众看不到私人标签。"
+    ],
+    "en": [
+      "First release",
+      "Import local replays, check player, hero, map and party records, filter matches by date and review chat from both teams.",
+      "The private pregame overlay shows previous encounters, favorite heroes and tags. Edit several players' tags after a match.",
+      "Added a separate OBS roster and map intro that keep personal tags off the stream."
+    ]
+  }
+]

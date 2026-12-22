@@ -6,7 +6,13 @@
 
 Storm Notebook is a free, open-source Heroes of the Storm replay library and match analysis tool for 64-bit Windows 10 and 11. It runs locally. You don't need an account, and the app never uploads replays, chat or tags automatically.
 
-**[Download Storm Notebook v1.2.3 for Windows x64](https://github.com/worcher/StormNotebook/releases/download/v1.2.3/StormNotebook-v1.2.3-windows-x64.zip)** · [Source with dependencies](https://github.com/worcher/StormNotebook/releases/download/v1.2.3/StormNotebook-v1.2.3-source.zip) · [Updates and migration](#updates-and-migration)
+**[Download Storm Notebook v1.2.4 for Windows x64](https://github.com/worcher/StormNotebook/releases/download/v1.2.4/StormNotebook-v1.2.4-windows-x64.zip)** · [Source with dependencies](https://github.com/worcher/StormNotebook/releases/download/v1.2.4/StormNotebook-v1.2.4-source.zip) · [Updates and migration](#updates-and-migration)
+
+## What's new in v1.2.4
+
+- Choose **Minimal** in Live Analysis for a one-line overlay that highlights performance swings and core threat trends. Classic remains the default.
+- Your team appears in blue on its starting side across the stream, match brief and post-game analysis. The brief now uses **Ctrl + F8**, keeping your display duration and on/off setting.
+- Open **Updates** in the sidebar for offline release notes, update controls and library migration.
 
 ## Run the bilingual version
 
@@ -22,7 +28,7 @@ Start Storm Notebook before loading into the map. Press **Ctrl + F8** to see lev
 
 ![Example match brief. Blue leads by 35 overall, while Red leads in lane pressure.](docs/brief.en.png)
 
-Under **Live Analysis → Match brief**, click **Preview brief** to try it. Choose Ctrl with F2, F7, F8, F9 or F10, set a duration of 3, 5 or 8 seconds, or disable the shortcut. The brief works with streaming off. If it's hidden in exclusive fullscreen, try borderless mode. Full desktop capture may include private windows.
+Under **Live Analysis → Match brief**, click **Preview brief** to try it. The shortcut is fixed at **Ctrl + F8**. You can disable it or set a duration of 3, 5 or 8 seconds. Upgrades and library imports retain the on/off setting and duration. The brief works with streaming off. If it's hidden in exclusive fullscreen, try borderless mode. Full desktop capture may include private windows.
 
 ## Review a match
 
@@ -44,7 +50,7 @@ The timeline uses five-second samples. The game writes events in batches, so the
 | Browser source | Size | What viewers see |
 | --- | --- | --- |
 | [Roster Overlay](http://127.0.0.1:18764/obs) | 1280 × 540 | A map-specific intro, names, top heroes and win rates. Personal tags, chat and replay paths stay private. |
-| [Live Analysis](http://127.0.0.1:18764/situation/overlay) | 352 × 240 | Map intro at gates open, score, performance, core threat and an end-of-match recap. |
+| [Live Analysis](http://127.0.0.1:18764/situation/overlay) | Classic 352 × 240 · Minimal 352 × 40 | Choose **Overlay style** in Live Analysis. Classic is the default. Minimal shows advantage in one line, briefly highlighting performance and core threat changes before returning to advantage. Both use the same URL. |
 
 Copy the URL from the corresponding page into a browser source on the same PC. Enable **Live Analysis** before the match for the small scoreboard. It starts off and remembers your choice. **Open analysis** shows the full timeline privately.
 
@@ -75,7 +81,7 @@ Contributions are voluntary. Replays may contain names, account identifiers and 
 
 ## Updates and migration
 
-**Replay Library → Updates → Check & update** checks stable GitHub releases. Automatic updates are optional and off by default. Once installed, an update takes effect when you close the console and restart the original launcher.
+In v1.2.3, use **Replay Library → Check & update**. In v1.2.4, open **Updates** in the sidebar to read release notes or select **Check & update** to check stable GitHub releases. Automatic updates are optional and off by default. Once installed, an update takes effect when you close the console and restart the original launcher.
 
 For a manual upgrade, get the Windows ZIP from [GitHub Releases](https://github.com/worcher/StormNotebook/releases/latest) or the [Quark Drive mirror](https://pan.quark.cn/s/69faf75e49cb). Check the version and language support. The mirror may lag behind.
 

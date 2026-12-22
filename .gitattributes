@@ -1,5 +1,5 @@
-*.cmd -text
+*.cmd -text whitespace=cr-at-eol
 /runtime/** -text linguist-vendored
 /vendor/** -text linguist-vendored
 /dotnet/** -text linguist-vendored
-/Overlay.exe binary
+/vendor/Overlay.exe binary
