@@ -19,17 +19,20 @@ if (!$PythonExe) {
 if ($LASTEXITCODE) {throw 'Python 3.13 x64 with Tk is required'}
 & $PythonExe -E -m pip install -r requirements.txt --target vendor --no-compile --upgrade --no-deps
 if ($LASTEXITCODE) {throw 'Python dependencies failed'}
-$target='vendor/HeroesDecode/tools/net10.0/any'
+$root = (Get-Location).Path
+$target = Join-Path $root 'vendor\HeroesDecode\tools\net10.0\any'
+$project = Join-Path $root 'src\native\Bridge.csproj'
 foreach ($helper in 'Lobby','Chat') {
-    & $Dotnet build tools/Bridge.csproj --configuration Release -p:Helper=$helper "-p:BaseIntermediateOutputPath=obj/$helper/" -p:UseAppHost=false -o $target
+    $obj = Join-Path $root ".build\obj\$helper"
+    & $Dotnet build $project --configuration Release -p:Helper=$helper "-p:BaseIntermediateOutputPath=$obj/" -p:UseAppHost=false -o $target
     if ($LASTEXITCODE) {throw "$helper build failed"}
 }
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /utf8output /codepage:65001 /target:winexe /optimize+ /out:Overlay.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll Overlay.cs
+$overlaySource = Join-Path $root 'src\native\Overlay.cs'
+$overlayTarget = Join-Path $root 'vendor\Overlay.exe'
+& $compiler /nologo /utf8output /codepage:65001 /target:winexe /optimize+ "/out:$overlayTarget" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll $overlaySource
 if ($LASTEXITCODE) {throw 'Overlay build failed'}
-& $PythonExe -E -B -X utf8 tools/smoke.py
+& $PythonExe -E -B -X utf8 tests/smoke.py
 if ($LASTEXITCODE) {throw 'Smoke test failed'}
-& $PythonExe -E -B -X utf8 tools/test_situation.py
-if ($LASTEXITCODE) {throw 'Situation tests failed'}
-& $PythonExe -E -B -X utf8 tools/test_brief.py
-if ($LASTEXITCODE) {throw 'Brief tests failed'}
+& $PythonExe -E -B -X utf8 -m unittest discover -s tests
+if ($LASTEXITCODE) {throw 'Tests failed'}

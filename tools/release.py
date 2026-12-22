@@ -15,18 +15,28 @@ if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', VERSION):
 OUT = ROOT / 'release' / ('v' + VERSION)
 ENGINE = ROOT / '.build/python'
 BRIDGE = 'vendor/HeroesDecode/tools/net10.0/any'
-PROGRAM = """
-    app.py reader.py migration.py live.py chat.py postgame.py choose_folder.py tag_editor.py updater.py launcher.py version.txt
-    index.html app.js style.css favicon.ico heroes.json hero-portraits.json hero-attributes.json i18n.py i18n.js en.json obs.html obs.js obs-scenes.js obs-tracks.js obs.css
+BACKEND = """
+    app.py reader.py migration.py live.py chat.py postgame.py choose_folder.py tag_editor.py
+    updater.py launcher.py i18n.py project_paths.py
 """.split()
-PROGRAM += ['situation/'+n for n in '''
-    __init__.py service.py stream.py brief.py analysis.html analysis.js overlay.html overlay.js widget.html widget.js poll.js
+BACKEND += ['situation/'+n for n in '''
+    __init__.py service.py stream.py brief.py
     model/rules.json model/create.txt model/convert.txt model/travel.txt model/more45_broad.txt
     model/more45_push.txt model/surv.npy model/surv_new.npy
 '''.split()]
-PROGRAM += ['situation/core/'+n for n in '''
+BACKEND += ['situation/core/'+n for n in '''
     __init__.py balance.py beacons.py camps.py columns.py defences.py details.py engine.py events.py features.py fields.py forecast.py geometry.py gridops.py guards.py journal.py lanes.py ledger.py levels.py lifetime.py maps.py matrix.py objectives.py opportunities.py opportunity_time.py performance.py position.py predict.py pricing.py recent.py resources.py rounding.py scores.py spawns.py special.py stages.py state.py team.py timers.py tracker.py values.py weights.py
 '''.split()]
+WEB = 'index.html app.js style.css i18n.js favicon.ico'.split()
+WEB += ['situation/'+n for n in 'analysis.html analysis.js overlay.html overlay.js widget.html widget.js poll.js strip.js'.split()]
+OBS = 'obs.html obs.js obs-scenes.js obs-tracks.js obs.css'.split()
+PROGRAM = {
+    'version.txt': 'version.txt',
+    **{n: 'src/backend/'+n for n in BACKEND},
+    **{n: 'src/web/'+n for n in WEB},
+    **{n: 'src/web/obs/'+n for n in OBS},
+    **{n: 'src/resources/'+n for n in ('heroes.json', 'en.json', 'releases.json', 'hero-portraits.json', 'hero-attributes.json')},
+}
 NOTICES = ['licenses/' + name + '.txt' for name in (
     'numpy', 'LightGBM', 'heroprotocol', 'six', 'mpyq', 'HeroesDecode', 'Heroes.MpqTool', 'Heroes.StormReplayParser')]
 COMMON = ['LICENSE', 'THIRD_PARTY.md', 'CHANGELOG.md', '启动风暴小本本.cmd', 'Start Storm Notebook.cmd', 'docs/使用指南.md', 'docs/User-Guide.md', *NOTICES]
@@ -39,10 +49,12 @@ PREVIEWS = {
     'docs/pregame.jpg': 'db026533d95d55cc902dd4b8af44176cf550d14125d50ef33e04cc376ac8cf62',
     'docs/broadcast.jpg': 'e0c98051ed7c5df7d379ac39fb2768768ca51c2423ff465ed8937ba0ff88e18e',
 }
-SOURCE = COMMON + PROGRAM + list(PREVIEWS) + """
+SOURCE = COMMON + list(PROGRAM.values()) + list(PREVIEWS) + """
     .gitignore .gitattributes requirements.txt README.md README.en.md CONTRIBUTING.md
-    Chat.cs Lobby.cs Overlay.cs build_obs_tracks.py tools/build.ps1 tools/Bridge.csproj
-    tools/smoke.py tools/test_i18n.py tools/test_migration.py tools/test_updates.py tools/test_situation.py tools/test_brief.py tools/release.py tools/python.ps1 tools/extract_msi.py
+    src/native/Chat.cs src/native/Lobby.cs src/native/Overlay.cs src/native/Bridge.csproj
+    tools/build_obs_tracks.py tools/build.ps1 tools/release.py tools/python.ps1 tools/extract_msi.py
+    tests/smoke.py tests/test_i18n.py tests/test_migration.py tests/test_updates.py
+    tests/test_situation.py tests/test_brief.py tests/test_layout.py
 """.split()
 START = f"""风暴小本本  v{VERSION}  |  Windows x64
 
@@ -58,14 +70,14 @@ GitHub 下载不便时，也可以从夸克网盘下载 Windows 压缩包。
 https://pan.quark.cn/s/69faf75e49cb
 新版解压到空目录。保存标签，关掉标签编辑器和旧版黑色窗口，保留旧目录。
 从新版启动，点「合并旧版数据」，选旧版启动脚本所在的文件夹，核对预览后点「确认合并」。
-已进入主界面，可在「录像管理 → 版本更新」找到入口。新版会先备份，再合并。
+已进入主界面，可在「版本更新」找到入口。新版会先备份，再合并。
 只有自动合并不可用时，再按「手动更新与数据迁移.txt」向全新空目录手动复制。切勿覆盖已有数据。
 
 平时用
 黑色窗口最小化就行。只关网页，后台还会继续跑。要退出就关掉黑色窗口。
-「录像管理 → 版本更新」能看版本号。自动更新默认关闭，开启后新版下次启动生效。
+左侧「版本更新」可查看版本号和历次更新记录。自动更新默认关闭，开启后新版下次启动生效。
 赛前阵容去「对局浮窗」，局中分数去「局势直播」。想回看就点「对局记录 → 查看 → 分析该局」。详细步骤看「使用指南.txt」，这次的改动看 CHANGELOG.md。
-游戏中按 Ctrl + F8 看 5 秒局势简报，再按刷新。到「局势直播 → 局中简报」更换按键和时长。无需开启直播。
+游戏中按 Ctrl + F8 看 5 秒局势简报，再按刷新。快捷键固定，可在「局势直播 → 局中简报」关闭或调整显示时长。无需开启直播。
 分享给朋友请发原压缩包，自己用过的文件夹里有个人记录。
 
 Copyright (c) 2026 Storm Notebook contributors
@@ -85,7 +97,7 @@ Upgrading manually? Close the old version. Choose Merge old library in the
 new copy and select the old launcher folder. Keep the original replays.
 See User Guide.txt for migration, backups and troubleshooting.
 
-Ctrl + F8 shows the match brief for 5 seconds. Customize it under Live Analysis.
+Ctrl + F8 shows the match brief for 5 seconds. Turn it off or set its duration under Live Analysis.
 Alt + Shift + H toggles the pregame roster. Close the console to exit.
 Only share the original ZIP. Your working folder contains personal data.
 
@@ -142,9 +154,10 @@ def windows(deps=None):
     result['User Guide.txt'] = guide_text(english.replace('[简体中文](使用指南.md)', '使用指南.txt'))
     result['使用指南.txt'] = guide_text(doc.replace('[English](User-Guide.md)', 'User Guide.txt'))
     result['手动更新与数据迁移.txt'] = migration_note(doc)
-    app = files(PROGRAM)
+    app = {name: ROOT / path for name, path in PROGRAM.items()}
     app.update(dependencies() if deps is None else deps)
     app.update(hero_assets())
+    app['Overlay.exe'] = app.pop('vendor/Overlay.exe')
     app['portable.flag'] = b'StormNotebook'
     result.update({'program/'+name: file for name,file in app.items()})
     return result
@@ -157,7 +170,7 @@ def source(deps):
 
 def dependencies():
     """One allowlist for both archives. Never copy a developer's whole vendor tree."""
-    app = files(['Overlay.exe', 'vendor/mpyq.py', 'vendor/six.py'])
+    app = files(['vendor/Overlay.exe', 'vendor/mpyq.py', 'vendor/six.py'])
     for name in ('Chat.dll','Lobby.dll','Heroes.StormReplayParser.dll','Heroes.MpqTool.dll'):
         app[f'{BRIDGE}/{name}'] = ROOT / BRIDGE / name
     for helper in ('Chat','Lobby'):
@@ -238,7 +251,7 @@ def check_source(z):
         z.extractall(tmp)
         root = Path(tmp) / 'StormNotebook'
         subprocess.run([root/'runtime/python.exe', '-E', '-s', '-B', '-X', 'utf8',
-                        'tools/smoke.py', '--bundled'], cwd=root, check=True, timeout=60)
+                        'tests/smoke.py', '--bundled'], cwd=root, check=True, timeout=60)
 
 
 def archive(kind, entries):

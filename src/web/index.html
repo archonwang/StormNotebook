@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>风暴小本本</title><link rel="icon" href="favicon.ico" sizes="any"><link rel="stylesheet" href="style.css"></head>
+<body><aside><strong><span class="logo">✦</span>风暴小本本</strong><small>个人录像库</small><nav id="nav"></nav><footer><span>●</span> 本机保存　<b id="buildNumber"></b></footer></aside>
+<main><header><h1 id="title">我的战绩</h1><label class="language" lang="en"><select id="language" aria-label="Language / 语言" disabled><option value="zh-CN" lang="zh-CN">简体中文</option><option value="en">English</option></select></label><button id="scan">↻ 扫描新录像</button></header>
+<section id="filters"><label>我的账号<select id="account"></select></label><label>对局模式<select id="mode"></select></label><label>时间范围<select id="year"></select></label><label>地图<select id="map"></select></label><button id="reset">重置</button></section>
+<article id="software" class="pad" hidden>
+  <div class="row"><h2>当前版本 <span id="appVersion"></span><small id="previewLabel" hidden>预览版</small></h2>
+    <label class="releaseChoice"><input id="autoUpdate" type="checkbox" disabled>自动更新</label>
+  </div>
+  <p class="muted" id="updateHint">开启后，启动时和每 6 小时从 GitHub 检查正式版，自动下载并安装，下次启动生效。</p>
+  <div class="releaseLine"><div id="releaseText" role="status"></div>
+    <div class="releaseActions">
+      <button id="checkRelease" class="primary">检查并更新</button>
+      <button id="cancelRelease" hidden>取消本次更新</button>
+      <button id="skipRelease" hidden>跳过此版本</button>
+    </div>
+  </div>
+  <progress id="releaseProgress" max="100" hidden></progress>
+  <div class="manualUpdate">
+    <div class="releaseLine">
+      <a href="https://pan.quark.cn/s/69faf75e49cb" target="_blank" rel="noopener noreferrer">夸克网盘下载 ↗</a>
+      <span>解压到新文件夹，退出旧版，从新版启动后选择旧目录。</span>
+      <button id="mergeFromLibrary">合并旧版数据</button>
+    </div>
+    <details>
+      <summary>自动合并不可用时，如何手动复制？</summary>
+      <div id="migrationLocation" hidden>
+        <label for="installFolder">当前启动目录</label>
+        <div class="tools"><input id="installFolder" readonly><button id="copyInstall">复制目录</button></div>
+        <p>当前数据库位于启动目录下的 <code id="databaseName"></code>。把目录粘贴到文件资源管理器地址栏即可打开。</p>
+      </div>
+      <ol>
+        <li>手动复制只适合迁入空库。新版已有数据请保留两份目录，不要覆盖。将 Windows 包重新解压到<b>另一个空文件夹</b>，先别启动。</li>
+        <li>等扫描结束，保存标签，关掉标签编辑器和旧版黑色运行窗口。保留旧目录作备份。</li>
+        <li><span id="copyData">将旧版整个 data 文件夹复制到新版启动脚本旁。如果旧版启动脚本旁直接有 notebook.sqlite，优先复制它和同名附属文件。</span> 不复制 program 和 .updates。若提示覆盖，取消并重新解压到空目录。</li>
+        <li>双击新版「启动风暴小本本.cmd」，核对版本、战绩和标签。原录像另存，路径变了请到「录像管理」重新选择并点「保存并扫描」。</li>
+      </ol>
+    </details>
+  </div>
+</article>
+<article id="versionHistory" hidden>
+  <div class="head"><h2>更新记录</h2><button id="toggleNotes" aria-controls="releaseNotes" hidden>展开全部</button></div>
+  <div id="releaseNotes" aria-live="polite"></div>
+</article>
+<div id="main">正在读取本地数据库…</div></main>
+<dialog id="mergeDialog" aria-labelledby="mergeTitle">
+  <div class="mergeHead">
+    <h2 id="mergeTitle">合并旧版数据</h2>
+    <p>请先保存标签，关闭旧版的黑色运行窗口。合并只读取旧库，原录像留在原处。</p>
+  </div>
+  <div class="mergeBody">
+    <div id="mergeSource">
+      <label for="oldFolder">旧版「启动风暴小本本.cmd」所在的文件夹</label>
+      <div class="tools">
+        <input id="oldFolder" placeholder="也可以粘贴旧版文件夹路径" autocomplete="off">
+        <button id="pickOld">选择文件夹…</button>
+      </div>
+    </div>
+    <p id="mergeStatus" role="status"></p>
+    <div id="mergeSummary" hidden>
+      <div id="mergeCounts"></div>
+      <div id="mergeInfo"></div>
+    </div>
+    <details id="mergeHelp">
+      <summary>无法自动合并？最后再试手动复制</summary>
+      <p>仅适用于全新空库。退出两版程序，把新版压缩包解压到另一个空目录，先别启动。将旧版整个 data 文件夹复制到新版启动脚本旁。旧脚本旁直接有 notebook.sqlite 时，优先复制它和同名的 -wal、-shm 文件（如有）。保留旧目录，遇到覆盖提示请取消。两边都有数据时请勿手动覆盖。</p>
+    </details>
+    <div class="mergeActions">
+      <button id="mergeCancel">取消</button>
+      <button id="mergeGo" class="primary">预览数据</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="drawer"></dialog><div id="toast" role="status"></div><script src="/i18n.js"></script><script src="app.js"></script></body></html>

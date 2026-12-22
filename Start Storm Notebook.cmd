@@ -3,16 +3,18 @@ setlocal
 cd /d "%~dp0"
 title Storm Notebook
 if exist ".\program\portable.flag" cd /d ".\program"
+set "entry=src\backend\launcher.py"
+if exist ".\portable.flag" set "entry=launcher.py"
 
 rem 1. Packaged runtime shipped with the release build
 if exist ".\runtime\python.exe" (
-    ".\runtime\python.exe" -E -B -X utf8 launcher.py %*
+    ".\runtime\python.exe" -E -B -X utf8 "%entry%" %*
     goto done
 )
 
 rem 2. Python 3.13 downloaded into .build by the release tooling
 if exist ".\.build\python\python.exe" (
-    ".\.build\python\python.exe" -E -B -X utf8 launcher.py %*
+    ".\.build\python\python.exe" -E -B -X utf8 "%entry%" %*
     goto done
 )
 
@@ -39,7 +41,7 @@ if not defined SN_PY (
     exit /b 1
 )
 
-%SN_PY% -E -B -X utf8 launcher.py %*
+%SN_PY% -E -B -X utf8 "%entry%" %*
 
 :done
 if errorlevel 1 pause
