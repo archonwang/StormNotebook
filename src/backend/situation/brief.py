@@ -1,4 +1,4 @@
-"""Short local-only match brief. The native window owns the Windows hotkey."""
+"""One native host for the independent hotkey brief and persistent scoreboard."""
 from contextlib import closing
 import json
 import subprocess
@@ -10,7 +10,7 @@ import i18n
 from project_paths import OVERLAY
 
 HOTKEY = 8
-DEFAULT = dict(enabled=True, key=HOTKEY, seconds=5)
+DEFAULT = dict(enabled=False, key=HOTKEY, seconds=5)
 DURATIONS = (3, 5, 8)
 
 
@@ -85,9 +85,18 @@ def example(seconds):
                 frame=[35, 28, 54, -12, 9, 40, 68, 42, 14, 3], levels=[17, 16], alive=[5, 4])
 
 
+def _write(proc, data):
+    proc.stdin.write((reader.dump(data) + "\n").encode("utf8"))
+    proc.stdin.flush()
+
+
 class Controller:
-    def __init__(self, monitor):
+    def __init__(self, monitor, hud=None):
         self.monitor = monitor
+        self.hud = hud
+        self.last_hud = None
+        self.hud_key = False
+        self.closed = False
         self.lock = threading.Lock()
         self.config = load()
         self.proc = None
@@ -99,18 +108,19 @@ class Controller:
 
     def start(self):
         with self.lock:
-            if self.config["enabled"] and not self.proc:
+            if self.config["enabled"] and not self.proc and not self.closed:
                 self._launch()
 
     def _launch(self):
-        self.state = "starting"
+        hotkey = self.config["enabled"]
+        self.state = "starting" if hotkey else "off"
         try:
             child = subprocess.Popen(
-                [str(OVERLAY), "--brief", str(HOTKEY)],
+                [str(OVERLAY), "--brief", str(HOTKEY if hotkey else 0)],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW,
             )
         except OSError:
-            self.state = "failed"
+            self.state = "failed" if hotkey else "off"
             self.monitor.set_local(False)
             return
         self.proc = child
@@ -119,27 +129,35 @@ class Controller:
     def _listen(self, child):
         try:
             for line in child.stdout:
+                event = line.strip()
                 with self.lock:
                     if self.proc is not child:
                         break
-                    event = line.strip()
-                    if event == b"ready":
+                    if event == b"ready" and self.config["enabled"]:
                         self.state = "ready"
                         self.monitor.set_local(True)
                     elif event == b"show" and self.state == "ready":
                         self._send(packet(self.monitor.local_snapshot(), self.config["seconds"]))
-                    elif event == b"conflict":
+                    elif event == b"conflict" and self.config["enabled"]:
                         self.state = "conflict"
-                        break
+                        self.monitor.set_local(False)
+                        if self.last_hud is None and not self.hud_key:
+                            self._stop("conflict")
+                if self.hud and event.startswith(b"hud "):
+                    self.hud.native_event(event)
         except (OSError, ValueError):
             pass
         finally:
             with self.lock:
                 if self.proc is child:
                     self.proc = None
+                    self.last_hud = None
+                    self.hud_key = False
                     self.monitor.set_local(False)
                     if self.state != "conflict":
-                        self.state = "failed"
+                        self.state = "failed" if self.config["enabled"] else "off"
+                    if self.hud:
+                        self.hud.disconnected()
             child.stdout.close()
             if not child.stdin.closed:
                 child.stdin.close()
@@ -151,12 +169,34 @@ class Controller:
             for key in ('map', 'notice'):
                 if key in data:
                     data[key] = i18n.translate(data[key], 'en')
-        self.proc.stdin.write((reader.dump(data) + "\n").encode("utf8"))
-        self.proc.stdin.flush()
+        _write(self.proc, data)
 
-    def _stop(self):
+    def present_hud(self, data, hotkey=False):
+        with self.lock:
+            if self.closed or (data == self.last_hud and hotkey == self.hud_key):
+                return True
+            if data is None and not hotkey and self.state in ("off", "conflict"):
+                self._stop(self.state)
+                return True
+            if not self.proc:
+                self._launch()
+            if not self.proc:
+                return False
+            try:
+                _write(self.proc, dict(kind="hud", panel=data, enabled=hotkey))
+            except OSError:
+                self._stop("failed" if self.config["enabled"] else "off")
+                self.monitor.set_local(False)
+                return False
+            self.last_hud = data
+            self.hud_key = hotkey
+            return True
+
+    def _stop(self, state="off"):
         child, self.proc = self.proc, None
-        self.state = "off"
+        self.last_hud = None
+        self.hud_key = False
+        self.state = state
         if child:
             try:
                 child.stdin.close()
@@ -165,6 +205,7 @@ class Controller:
 
     def close(self):
         with self.lock:
+            self.closed = True
             self._stop()
             self.monitor.set_local(False)
 
@@ -174,11 +215,20 @@ class Controller:
 
     def _apply(self, config):
         self.config = config
-        if not config["enabled"]:
-            self._stop()
+        enabled = config["enabled"]
+        if not enabled:
             self.monitor.set_local(False)
-        elif not self.proc:
+            if self.last_hud is None and not self.hud_key:
+                self._stop()
+                return
+        if not self.proc and enabled:
             self._launch()
+        elif self.proc and (not enabled or self.state not in ("starting", "ready")):
+            self.state = "starting" if enabled else "off"
+            try:
+                _write(self.proc, dict(kind="hotkey", enabled=enabled))
+            except OSError:
+                self.state = "failed" if enabled else "off"
 
     def command(self, value):
         with self.lock:

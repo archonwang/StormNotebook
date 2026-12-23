@@ -200,6 +200,7 @@ class Handler(BaseHTTPRequestHandler):
                 size=int(self.headers.get('Content-Length','0'))
                 if not 0<size<=32:raise ValueError()
                 value=i18n.save(json.loads(self.rfile.read(size)))
+                if hud:hud.wake()
             except (ValueError,TypeError):return self.send_error(400)
             except OSError:return self.send_error(500)
             return self.send(value)
@@ -338,9 +339,9 @@ if __name__=='__main__':
     from live import Watcher
     from postgame import Postgame
     monitor=situation.Monitor()
-    briefing=BriefController(monitor)
     from situation.hud import Hud
     hud=Hud(monitor)
+    briefing=BriefController(monitor,hud)
     threading.Thread(target=monitor.run,daemon=True,name='situation-monitor').start()
     try:
         compat=LocalServer(('127.0.0.1',18647),LegacySource)
@@ -366,9 +367,11 @@ if __name__=='__main__':
     if '--test' not in sys.argv:
         software.start()
         briefing.start()
-        threading.Thread(target=hud.run, daemon=True, name="score-hud").start()
+        threading.Thread(target=hud.run, args=(briefing,),daemon=True,name='score-hud').start()
     threading.Thread(target=start_services,daemon=True).start()
     print(tr('风暴小本本')+'  '+url+'\n'+tr('保持此窗口运行即可自动识别加载阵容并导入赛后录像。'),flush=True)
     if '--test' not in sys.argv:webbrowser.open(url)
     try:server.serve_forever()
-    finally:briefing.close()
+    finally:
+        hud.close()
+        briefing.close()

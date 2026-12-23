@@ -1,5 +1,13 @@
 # 更新记录
 
+## [v1.2.5](https://github.com/worcher/StormNotebook/releases/tag/v1.2.5) · 2026-12-23
+
+- 在「局势直播 → 游戏内浮窗」预览浮窗，拖动定位，调整宽度和不透明度。锁定后鼠标可以穿透浮窗操作游戏。
+- 按 Ctrl + F7 显示或隐藏本局浮窗，终局自动收起。下一局沿用「对局中自动显示」的设置。
+- 在「局势直播 → 局中简报」启用 Ctrl + F8 后，可查看 3、5 或 8 秒的计时简报。首次使用时，浮窗自动显示和简报快捷键都默认关闭。升级保留已保存的设置。
+- 游戏内浮窗与简报共用一个 C# 原生进程。保持小本本运行即可，无需开启直播或保留浏览器页面。
+- 感谢 [@0v0orange](https://github.com/0v0orange) 在 [PR #1](https://github.com/worcher/StormNotebook/pull/1) 中贡献游戏内浮窗，并在 [PR #3](https://github.com/worcher/StormNotebook/pull/3) 中提出复用局势小窗绘制逻辑的建议。
+
 ## [v1.2.4](https://github.com/worcher/StormNotebook/releases/tag/v1.2.4) · 2026-12-22
 
 - 局势直播新增 352 × 40 的极简样式。平时只显示一行综合局势，临场发挥突变或终局威胁度明显变化时，短暂显示变化幅度和趋势。默认仍用经典样式，浏览器源地址不变。

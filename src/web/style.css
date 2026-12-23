@@ -127,7 +127,9 @@ nav button[data-update="failed"]::after{background:#ffbc84}
 .briefCard select{margin:0;min-width:116px;font-size:14px;color:#202945}
 .briefCard small{display:block;margin-top:6px;color:#626f8a}
 #briefStatus{flex:1 1 245px;font-size:13px;font-weight:600;color:#087b68}
-#briefStatus.problem{color:#a34d10}
+#briefStatus.problem,#hudKeyStatus{color:#a34d10}
+#hudKeyStatus:empty{display:none}
+.hudCard .tools label{flex-wrap:wrap}
 .starting #software{width:min(100%,680px);margin:0 auto 16px}
 .starting .releaseChoice{margin:12px 0}
 .starting main{display:grid;place-items:center;margin:0;max-width:none;min-height:100vh;background:radial-gradient(ellipse at top,#e5e3fd,transparent 65%)}

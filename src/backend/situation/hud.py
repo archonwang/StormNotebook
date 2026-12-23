@@ -1,11 +1,14 @@
 import ctypes
 import json
+import sqlite3
 import threading
 import time
 from contextlib import closing
 import reader
 import i18n
 
+SAMPLE = [24, 2, 13, -4, 33, 72, 47, 35, 0, 0]
+LABELS = ('综合局势', '蓝方', '红方', '等级', '建筑', '兵线', '资源', '机制', '临场发挥', '终局威胁度')
 DEFAULT = dict(enabled=False, width=352, opacity=90, x=24, y=120)
 
 
@@ -38,7 +41,10 @@ class Hud:
         self.monitor = monitor
         self.lock = threading.RLock()
         self.cfg = DEFAULT.copy()
-        self.until = 0
+        self.until = self.retry_at = 0
+        self.failed = self.save_failed = self.stopped = False
+        self.match = self.override = None
+        self.key_conflict = False
         self.reload()
 
     def reload(self):
@@ -51,8 +57,10 @@ class Hud:
                 except (TypeError, ValueError):
                     pass
             self.cfg = cfg
+            self.override = None
             self.draft_until = 0
             self.monitor.set_local(cfg['enabled'], 'hud')
+            self.wake()
 
     @staticmethod
     def validate(data):
@@ -73,6 +81,8 @@ class Hud:
                 if not isinstance(data, dict):
                     raise ValueError
                 preview = data.pop('preview', False)
+                if type(preview) is not bool:
+                    raise ValueError
                 if preview:
                     if set(data) != {'width','opacity'}:
                         raise ValueError
@@ -82,18 +92,25 @@ class Hud:
                         self.until = time.monotonic()+120
                     data = {}
                 edit = data.pop('edit', None)
+                if edit is not None and type(edit) is not bool:
+                    raise ValueError
                 if data:
                     cfg = self.cfg | self.validate(data)
                     with closing(reader.db()) as db, db:
                         db.execute("INSERT OR REPLACE INTO settings VALUES ('score_hud',?)", (json.dumps(cfg),))
+                    self.save_failed = False
                     self.cfg = cfg
                     if 'width' in data or 'opacity' in data:
                         self.draft_until = 0
-                    self.monitor.set_local(cfg['enabled'], 'hud')
+                    if 'enabled' in data:
+                        self.override = None
+                        self.monitor.set_local(cfg['enabled'], 'hud')
                 if edit is not None:
                     self.until = time.monotonic() + 120 if edit else 0
-            result = dict(self.cfg, desktop=getattr(self, 'desktop', None),
-                          edit=time.monotonic() < self.until)
+                self.wake()
+            result = dict(self.cfg, nativeFailed=self.failed, saveFailed=self.save_failed,
+                          hotkeyConflict=self.key_conflict, matchOverride=self.override,
+                          desktop=getattr(self, 'desktop', None), edit=time.monotonic() < self.until)
             if time.monotonic() < getattr(self, 'draft_until', 0):
                 result.update(self.draft)
             if result['desktop']:
@@ -111,190 +128,126 @@ class Hud:
                       for l, t, r, b in monitors]
         return min(candidates, key=lambda p: (p[0]-x)**2 + (p[1]-y)**2)
 
-    def run(self):
-        import tkinter as tk
+    def wake(self):
+        self.monitor.local_changed.set()
+
+    def disconnected(self):
+        self.failed = True
+        self.key_conflict = False
+        self.retry_at = time.monotonic() + 3
+        self.wake()
+
+    def close(self):
+        self.stopped = True
+        self.wake()
+
+    def refresh_desktop(self):
         user = ctypes.windll.user32
-        user.SetThreadDpiAwarenessContext(-4)
-        root = tk.Tk()
-        root.withdraw()
-        root.overrideredirect(True)
-        root.attributes('-topmost', True)
-        canvas = tk.Canvas(root, highlightthickness=0, bg='#0d1420')
-        canvas.pack(fill='both', expand=True)
-        root.update_idletasks()
-        hwnd = user.GetParent(root.winfo_id())
-        drag = []
-        last = None
+        dpi = getattr(user, 'SetThreadDpiAwarenessContext', None)
+        old = None
+        if dpi:
+            dpi.restype = ctypes.c_void_p
+            old = dpi(ctypes.c_void_p(-4))
+        try:
+            desktop = tuple(user.GetSystemMetrics(i) for i in range(76, 80))
+            monitors = screens(user)
+            with self.lock:
+                self.desktop, self.monitors = desktop, monitors
+        finally:
+            if old:
+                dpi(ctypes.c_void_p(old))
 
-        pending = None
-        destination = None
-
-        def move(x, y, width):
-            user.SetWindowPos(hwnd, -1, x, y, width, round(width*240/352), 16)
-
-        def press(e):
-            if self.command()['edit']:
-                drag[:] = [e.x, e.y]
-                canvas.grab_set()
-
-        def flush():
-            nonlocal pending
-            pending = None
-            if drag:
-                user.SetWindowPos(hwnd, 0, *destination, 0, 0, 0x15)
-
-        def motion(e):
-            nonlocal pending, destination
-            if drag:
-                destination = self.position(dict(width=canvas.winfo_width(),
-                    x=e.x_root-drag[0], y=e.y_root-drag[1]))
-                if pending is None:
-                    pending = root.after(8, flush)
-
-        def cancel():
-            nonlocal pending
-            if pending is not None:
-                root.after_cancel(pending)
-                pending = None
-            if drag:
-                canvas.grab_release()
-                drag.clear()
-
-        def release(e):
-            nonlocal last
-            if drag:
-                motion(e)
-                cancel()
-                x, y = destination
-                user.SetWindowPos(hwnd, 0, x, y, 0, 0, 0x15)
-                self.command(dict(x=x, y=y, edit=True))
-                # The native window is already in place. Avoid re-mapping on drop.
-                if last:
-                    last[0].update(x=x, y=y)
-
-        canvas.bind('<Button-1>', press)
-        canvas.bind('<B1-Motion>', motion)
-        canvas.bind('<ButtonRelease-1>', release)
-        canvas.bind('<Button-3>', lambda e: self.command(dict(edit=False)))
-
-        next_check = 0
-        lang = 'zh-CN'
-
-        def refresh():
-            nonlocal last, next_check, lang
-            now = time.monotonic()
-            if now >= next_check:
-                next_check = now + 1
-                lang = i18n.language()
+    def native_event(self, event):
+        try:
+            if event == b'hud toggle':
                 with self.lock:
-                    self.desktop = tuple(user.GetSystemMetrics(i) for i in range(76, 80))
-                    self.monitors = screens(user)
-            cfg = self.command()
-            edit = cfg['edit']
-            root.after(16 if edit or time.monotonic() < getattr(self, 'draft_until', 0) else 80, refresh)
+                    self.sync_match(self.monitor.local_snapshot()[0])
+                    if self.match is None:
+                        return
+                    show = not (self.enabled() or time.monotonic() < self.until)
+                    self.override = show if show != self.cfg['enabled'] else None
+                    self.until = self.draft_until = 0
+                    self.monitor.set_local(show, 'hud')
+                    self.wake()
+            elif event in (b'hud conflict', b'hud ready'):
+                with self.lock:
+                    self.key_conflict = self.match is not None and event == b'hud conflict'
+            elif event == b'hud display':
+                self.refresh_desktop()
+                self.wake()
+            elif event == b'hud lock':
+                self.command(dict(edit=False))
+            elif event.startswith(b'hud move '):
+                _, _, x, y = event.split()
+                with self.lock:
+                    self.command(dict(x=int(x), y=int(y), edit=time.monotonic() < self.until))
+        except (ValueError, OSError, sqlite3.Error):
+            # A failed position write must not kill the shared hotkey reader.
+            self.save_failed = True
+
+    def enabled(self):
+        return self.cfg['enabled'] if self.override is None else self.override
+
+    def sync_match(self, status):
+        active = status['state'] in ('live', 'opening') or (
+            status['state'] in ('loading', 'retry') and status.get('openedAt'))
+        match = status.get('id') if active else None
+        if self.match == match:
+            return
+        if self.match is not None:
+            # A preview in progress must not turn into a sample over the results screen.
+            self.until = self.draft_until = 0
+            self.override = None
+            self.monitor.set_local(self.cfg['enabled'], 'hud')
+        self.match = match
+        self.key_conflict = False
+
+    def pending(self, now, wall):
+        """Take one immutable view and schedule only the next visible change."""
+        with self.lock:
             status = self.monitor.local_snapshot()[0]
-            frame, age = live_frame(status, time.time()) if cfg['enabled'] else (None, 0)
-            right = bool(status.get('blueRight'))
-            expired = bool(cfg['enabled'] and status.get('state') == 'live'
-                           and status.get('frame') and not frame)
-            view = (frame, age, right, lang, expired)
-            if not edit and not frame:
-                cancel()
-                if last:
-                    root.withdraw()
-                    last = None
-                return
-            if drag and edit:
-                if not expired or (last and last[1:] == view):
-                    return
-            else:
-                cancel()
-            if last == (cfg, *view):
-                return
-            prev = last[0] if last else {}
-            if prev.get('opacity') != cfg['opacity']:
-                root.attributes('-alpha', cfg['opacity']/100)
-            if prev.get('edit') != edit:
-                canvas.configure(cursor='fleur' if edit else '')
-                style = user.GetWindowLongW(hwnd, -20) | 0x8080080
-                user.SetWindowLongW(hwnd, -20, style & ~32 if edit else style | 32)
-            width = cfg['width']
-            if prev.get("width") != width:
-                root.geometry(f"{width}x{round(width*240/352)}+{max(0,cfg['x'])}+{max(0,cfg['y'])}")
-                root.update_idletasks()
-            if not last:
-                root.deiconify()
-                root.update_idletasks()
-            if any(prev.get(k) != cfg[k] for k in ('width','x','y')):
-                move(cfg['x'], cfg['y'], width)
+            self.sync_match(status)
+            cfg = self.command()
+            enabled = self.enabled()
+            deadlines = [t-now for t in (self.until, self.draft_until) if t > now]
+        frame, age = live_frame(status, wall) if enabled else (None, 0)
+        expired = bool(enabled and status.get('state') == 'live' and status.get('frame') and not frame)
+        data = None
+        if frame or cfg['edit']:
+            lang = i18n.language()
+            if frame:
+                # Match the browser's late indicator at 40s, then hide at 60s.
+                next_age = 60 if cfg['edit'] else max(40, age + 1)
+                deadlines.append(max(.01, status['updated'] + next_age - wall))
             if expired:
-                canvas.delete('all')
-                canvas.create_text(width/2, width*120/352, width=width*.85, justify='center',
-                                   fill='#e7eef9', font=('Microsoft YaHei UI', -round(width/24)),
-                                   text=i18n.translate('数据已过期，等待游戏继续写入', lang))
-            elif (not last or prev['width'] != width or prev['edit'] != edit
-                    or last[1:] != view):
-                draw(canvas, width/352, frame or [24,2,13,-4,33,72,47,35,0,0],
-                     i18n.translate('调整中' if frame else '示例', lang) if edit
-                     else f"{age} {i18n.translate('秒前', lang)}", right, lang)
-            last = cfg, *view
+                notice = i18n.translate('数据已过期，等待游戏继续写入', lang)
+            elif cfg['edit']:
+                notice = i18n.translate('调整中' if frame else '示例', lang)
+            else:
+                notice = f"{age} {i18n.translate('秒前', lang)}" if age >= 40 else ''
+            data = dict(width=cfg['width'], opacity=cfg['opacity'], x=cfg['x'], y=cfg['y'],
+                        edit=cfg['edit'], english=lang == 'en', notice=notice,
+                        sample=not frame and not expired, blueRight=bool(status.get('blueRight')),
+                        frame=None if expired else list(frame or SAMPLE),
+                        labels=[i18n.translate(key, lang) for key in LABELS])
+        return data, min(deadlines, default=None)
 
-        refresh()
-        root.mainloop()
-
-
-def draw(c, s, v, note, blue_right=False, lang='zh-CN'):
-    def tr(key):
-        return i18n.translate(key, lang)
-
-    # Values are always in blue/red order. Mirror geometry only.
-    def screen_x(x):
-        return (352-x if blue_right else x)*s
-
-    c.delete('all')
-    blue, red, white, rail = '#55c7ff', '#ff727b', '#e7eef9', '#2b3546'
-
-    def label(x,y,value,size,color=white):
-        c.create_text(screen_x(x),y*s,text=value,fill=color,font=('Microsoft YaHei UI',-round(size*s),'bold'))
-
-    def bar(x,y,w,color,h=5):
-        if w:
-            c.create_rectangle(screen_x(x),(y-h/2)*s,screen_x(x+w),(y+h/2)*s,fill=color,outline='')
-
-    bar(0,32,352,'#111d2c',64)
-    label(176,14,'◉  '+tr('综合局势'),14)
-    label(26,30,tr('蓝方'),15,blue)
-    label(324,30,tr('红方'),15,red)
-    label(322,7,note,8,'#ffd478')
-    n = v[0]
-    direction = -n if blue_right else n
-    label(176,37,('« ' if direction>0 else '')+str(abs(n))+(' »' if direction<0 else ''),27,blue if n>0 else red if n else white)
-    bar(12,58,328,rail,6)
-    bar(176,58,-1.64*n,blue if n>0 else red,6)
-    bar(175,58,2,white,10)
-    for i,title in enumerate(['等级','建筑','兵线','资源','机制']):
-        y = 77+i*20
-        label(176,y,tr(title),11 if lang=='en' else 13)
-        bar(42,y,109,rail)
-        bar(201,y,109,rail)
-        n = v[i+1]
-        if n:
-            color = blue if n>0 else red
-            label(25 if n>0 else 327,y,abs(n),15,color)
-            bar(151 if n>0 else 201,y,-1.09*n,color)
-    for y in (169,202):
-        bar(12,y,328,rail,1)
-    label(176,185,tr('临场发挥'),11 if lang=='en' else 14)
-    label(176,222,tr('终局威胁度'),12 if lang=='en' else 14)
-    for i,color in enumerate((blue,red)):
-        x,sign = (26,1) if not i else (326,-1)
-        for j,y,length in [(6,185,62),(8,225,78)]:
-            n = v[j+i]
-            label(x,y if j==6 else 220,n if n is not None else '–',19,color)
-            start = x+sign*(44 if j==6 else 25)
-            bar(start,y,sign*length,rail)
-            bar(start,y,sign*length*(n or 0)/100,color)
-            if j==6:
-                bar(start+sign*31,y,1,white,8)
-                if n is not None:
-                    label(x+sign*28,y,'↓↘→↗↑'[sum(n>=t for t in (36,45,56,65))],16,color)
+    def run(self, controller):
+        self.refresh_desktop()
+        self.monitor.set_local(True, 'hud-key')
+        changed = self.monitor.local_changed
+        while True:
+            changed.clear()
+            if self.stopped:
+                self.monitor.set_local(False, 'hud-key')
+                return
+            now = time.monotonic()
+            data, delay = self.pending(now, time.time())
+            hotkey = self.match is not None
+            if (data or hotkey) and self.retry_at > now:
+                delay = min(self.retry_at - now, delay if delay is not None else 3)
+            elif not controller.present_hud(data, hotkey):
+                self.disconnected()
+            else:
+                self.failed = False
+            changed.wait(delay)
