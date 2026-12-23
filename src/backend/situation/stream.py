@@ -112,6 +112,22 @@ def inventory(root):
     return result
 
 
+def finalized(folder, files):
+    """A departed player can leave a completed temp directory without EndOfGame.
+
+    Only check file metadata. An older result from a reused slot must not count.
+    """
+    tracker, lobby = files[TRACKER], files[LOBBY]
+    if not tracker or not lobby:
+        return False
+    try:
+        details = stamp(folder / "replay.details")
+    except OSError:
+        # The game may still hold the result file exclusively.
+        return False
+    return bool(details and details[1] and details[2] >= tracker[2] and details[2] > lobby[2])
+
+
 def read_snapshot(folder, name, before):
     if name not in (LOBBY, TRACKER) or not SLOT.fullmatch(folder.name):
         raise ValueError("非检测文件")
@@ -135,6 +151,8 @@ class Tracker:
         self.tick = 0
         self.gate = False
         self.done = False
+        self.cores = set()
+        self.core_destroyed = False
 
     def feed(self, blob):
         if self.done:
@@ -156,6 +174,12 @@ class Tracker:
                 if event.startswith(b"EndOfGame"):
                     self.done = True
                     break
+                kind = row.get("_eventid")
+                if (kind in (1, 6) and row.get("m_controlPlayerId") in (11, 12)
+                        and row.get("m_unitTypeName") in (b"KingsCore", b"VanndarStormpike", b"DrekThar")):
+                    self.cores.add((row["m_unitTagIndex"], row["m_unitTagRecycle"]))
+                elif kind == 2 and self.gate and (row.get("m_unitTagIndex"), row.get("m_unitTagRecycle")) in self.cores:
+                    self.core_destroyed = True
                 for key, name in [("s:", event), ("u:", row.get("m_unitTypeName", b""))]:
                     if name:
                         m = SIGNALS.get(key + name.decode("ascii", "ignore"))

@@ -27,6 +27,9 @@ public class PanelData {
 }
 
 public class BriefData {
+    public string kind;
+    public bool enabled;
+    public ScoreData panel;
     public string map,clock,notice;
     public int seconds,age;
     public bool sample,english,blueRight;
@@ -34,9 +37,23 @@ public class BriefData {
     public int[] levels,alive;
 }
 
-// The brief has a separate lifetime from the draggable pregame roster.
-// A layered, transparent tool window passes clicks through to the game.
-class BriefWindow:Form {
+// Share window behavior without moving focus away from the game.
+abstract class GameWindow:Form {
+    protected GameWindow(){
+        FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; StartPosition=FormStartPosition.Manual;
+        AutoScaleMode=AutoScaleMode.None; DoubleBuffered=true; TopMost=true;
+    }
+    protected override bool ShowWithoutActivation { get {return true;} }
+    protected override CreateParams CreateParams {
+        get {var cp=base.CreateParams;cp.ExStyle|=0x08000080;return cp;}
+    }
+    protected override void WndProc(ref Message m){
+        if(m.Msg==0x21){m.Result=new IntPtr(3);return;}
+        base.WndProc(ref m);
+    }
+}
+
+class BriefWindow:GameWindow {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr w,int id,uint mod,uint key);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr w,int id);
@@ -45,26 +62,26 @@ class BriefWindow:Form {
     const int W=440,H=167;
     readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
     readonly System.Diagnostics.Stopwatch elapsed=new System.Diagnostics.Stopwatch();
-    readonly Action request;
+    readonly System.IO.TextWriter output;
+    readonly System.Windows.Forms.Timer hudRetry=new System.Windows.Forms.Timer { Interval=3000 };
     BriefData data;
     float scale;
     int duration;
     static readonly string[] factors={"Level","Structures","Lanes","Resources","Objective"};
     static readonly string[] dimensions={"等级","建筑","兵线","资源","机制"};
-    protected override bool ShowWithoutActivation { get {return true;} }
+    ScoreWindow scoreboard;
+    bool registered,hudRegistered;
     protected override CreateParams CreateParams {
         get {
             var cp=base.CreateParams;
-            // NOACTIVATE | TOOLWINDOW | LAYERED | TRANSPARENT
-            cp.ExStyle |= 0x080800a0;
+            cp.ExStyle |= 0x80020; // LAYERED | TRANSPARENT
             return cp;
         }
     }
-    public BriefWindow(Action requestAction){
-        request=requestAction;
+    public BriefWindow(System.IO.TextWriter writer){
+        output=writer;
+        hudRetry.Tick+=delegate { RegisterHudKey(); };
         Text="风暴小本本 · 局势简报";
-        FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; StartPosition=FormStartPosition.Manual;
-        AutoScaleMode=AutoScaleMode.None; DoubleBuffered=true; TopMost=true;
         BackColor=ColorTranslator.FromHtml(Ink); Opacity=0.97;
         timer.Interval=50;
         timer.Tick+=(o,e)=>{
@@ -73,12 +90,19 @@ class BriefWindow:Form {
         };
     }
     protected override void Dispose(bool disposing){
-        if(disposing)timer.Dispose();
+        if(disposing){
+            timer.Dispose();
+            hudRetry.Dispose();
+            if(scoreboard!=null)scoreboard.Dispose();
+        }
         base.Dispose(disposing);
     }
     protected override void WndProc(ref Message m){
-        if(m.Msg==0x0312 && m.WParam.ToInt32()==2){request();return;}
-        if(m.Msg==0x21){m.Result=new IntPtr(3);return;}
+        if(m.Msg==0x0312){
+            if(m.WParam.ToInt32()==2 && registered)output.WriteLine("show");
+            if(m.WParam.ToInt32()==3 && hudRegistered)output.WriteLine("hud toggle");
+            return;
+        }
         if(m.Msg==0x84){m.Result=new IntPtr(-1);return;}
         base.WndProc(ref m);
     }
@@ -153,10 +177,47 @@ class BriefWindow:Form {
         float remaining=Math.Max(0f,1f-(float)elapsed.Elapsed.TotalMilliseconds/duration);
         box(g,0,height-3,W*remaining,3,"#6ce0c5");
     }
+    void Hotkey(bool enabled){
+        if(!enabled){
+            if(registered)UnregisterHotKey(Handle,2);
+            registered=false;timer.Stop();Hide();return;
+        }
+        registered=registered||RegisterHotKey(Handle,2,0x4002,(uint)Keys.F8);
+        output.WriteLine(registered?"ready":"conflict");
+    }
+    void RegisterHudKey(){
+        hudRegistered=RegisterHotKey(Handle,3,0x4002,(uint)Keys.F7);
+        if(hudRegistered || !hudRetry.Enabled)output.WriteLine(hudRegistered?"hud ready":"hud conflict");
+        hudRetry.Enabled=!hudRegistered;
+    }
+    void Dispatch(BriefData packet){
+        if(packet.kind=="hotkey"){Hotkey(packet.enabled);return;}
+        if(packet.kind=="hud"){
+            // Keep Ctrl+F7 registered while hidden, and release it at match end.
+            if(packet.enabled){
+                if(!hudRegistered && !hudRetry.Enabled)RegisterHudKey();
+            }else if(hudRegistered || hudRetry.Enabled){
+                hudRetry.Stop();
+                if(hudRegistered)UnregisterHotKey(Handle,3);
+                hudRegistered=false;
+                if(data!=null && !data.sample && data.frame!=null){timer.Stop();Hide();}
+            }
+            if(packet.panel==null){
+                if(scoreboard!=null){scoreboard.Dispose();scoreboard=null;}
+                return;
+            }
+            if(scoreboard==null){
+                scoreboard=new ScoreWindow(output);
+                // A monitor may have been disconnected while the HUD was hidden.
+                output.WriteLine("hud display");
+            }
+            scoreboard.Present(packet.panel);
+        }else if(registered)Present(packet,false);
+    }
     public static void Run(string[] args,System.IO.StreamReader input){
         var json=new JavaScriptSerializer();
         using(var output=new System.IO.StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)))
-        using(var win=new BriefWindow(()=>output.WriteLine("show"))){
+        using(var win=new BriefWindow(output)){
             if(args[0]=="--brief-image"){
                 win.Present(json.Deserialize<BriefData>(input.ReadLine()),true);
                 using(var image=new Bitmap(win.Width,win.Height)){
@@ -166,38 +227,36 @@ class BriefWindow:Form {
                 return;
             }
             output.AutoFlush=true;
-            if(args[1]!="8")return;
+            if(args[1]!="8"&&args[1]!="0")return;
             IntPtr hwnd=win.Handle;
-            if(!RegisterHotKey(hwnd,2,0x4002,(uint)Keys.F8)){
-                output.WriteLine("conflict");return;
-            }
+            win.Hotkey(args[1]=="8");
             try{
-                output.WriteLine("ready");
                 var thread=new Thread(()=>{
                     try{
                         string line;
                         while((line=input.ReadLine())!=null){
                             var packet=json.Deserialize<BriefData>(line);
-                            win.BeginInvoke((Action)(()=>win.Present(packet,false)));
+                            win.BeginInvoke((Action)(()=>win.Dispatch(packet)));
                         }
                     }catch(System.IO.IOException){}
                     finally{win.BeginInvoke((Action)Application.ExitThread);}
                 });
                 thread.IsBackground=true;thread.Start();
                 Application.Run();
-            }finally{UnregisterHotKey(hwnd,2);}
+            }finally{
+                if(win.hudRegistered)UnregisterHotKey(hwnd,3);
+                if(win.registered)UnregisterHotKey(hwnd,2);
+            }
         }
     }
 }
 
-class Overlay:Form {
+class Overlay:GameWindow {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr w,int id,uint mod,uint key);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr w,int id);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
-    protected override bool ShowWithoutActivation { get{return true;} }
-    protected override CreateParams CreateParams {get{var cp=base.CreateParams;cp.ExStyle|=0x08000080;return cp;}}
     PanelData d;
     float scale;
     int height;
@@ -226,8 +285,6 @@ class Overlay:Form {
         d=data; height=110+48*(d.rows.Length+(d.me!=null?1:0));
         var bounds=Screen.FromHandle(GetForegroundWindow()).WorkingArea;
         scale=Math.Min(Math.Min((bounds.Width-20f)/width,(bounds.Height-20f)/height),Math.Max(1f,bounds.Height/1060f));
-        FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
-        AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;TopMost=true;
         Size=new Size(S(width),S(height));Location=new Point(bounds.Right-Width-10,bounds.Top+10);
         Text=d.english?"Storm Notebook · Roster Overlay":"风暴小本本 · 对局浮窗";
         timer.Interval=Math.Max(1,d.seconds)*1000;
@@ -239,7 +296,6 @@ class Overlay:Form {
     }
     protected override void WndProc(ref Message m){
         if(m.Msg==0x0312){if(Visible)Hide();else Reveal();return;}
-        if(m.Msg==0x21){m.Result=new IntPtr(3);return;}
         base.WndProc(ref m);
         if(m.Msg==0x84){
             var p=PointToClient(Cursor.Position);
@@ -368,7 +424,15 @@ class Overlay:Form {
     [STAThread] static void Main(string[] args){
         SetProcessDPIAware();
         using(var input=new System.IO.StreamReader(Console.OpenStandardInput(),Encoding.UTF8)){
+            if(args.Length==2 && args[0]=="--hud-image"){
+                var data=new JavaScriptSerializer().Deserialize<ScoreData>(input.ReadLine());
+                using(var image=ScoreBoard.Render(data))
+                    image.Save(args[1],args[1].EndsWith(".bmp",StringComparison.OrdinalIgnoreCase)
+                        ?System.Drawing.Imaging.ImageFormat.Bmp:System.Drawing.Imaging.ImageFormat.Png);
+                return;
+            }
             if(args.Length==2 && (args[0]=="--brief"||args[0]=="--brief-image")){
+                if(args[0]=="--brief")ScoreWindow.UseMonitorDpi();
                 BriefWindow.Run(args,input);return;
             }
             var d=new JavaScriptSerializer().Deserialize<PanelData>(input.ReadLine());

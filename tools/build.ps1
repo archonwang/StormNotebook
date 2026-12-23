@@ -28,9 +28,9 @@ foreach ($helper in 'Lobby','Chat') {
     if ($LASTEXITCODE) {throw "$helper build failed"}
 }
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-$overlaySource = Join-Path $root 'src\native\Overlay.cs'
+$overlaySource = @((Join-Path $root 'src\native\Overlay.cs'), (Join-Path $root 'src\native\ScoreHud.cs'))
 $overlayTarget = Join-Path $root 'vendor\Overlay.exe'
-& $compiler /nologo /utf8output /codepage:65001 /target:winexe /optimize+ "/out:$overlayTarget" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll $overlaySource
+& $compiler /nologo /utf8output /codepage:65001 /target:winexe /optimize+ "/out:$overlayTarget" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll @overlaySource
 if ($LASTEXITCODE) {throw 'Overlay build failed'}
 & $PythonExe -E -B -X utf8 tests/smoke.py
 if ($LASTEXITCODE) {throw 'Smoke test failed'}

@@ -10,6 +10,7 @@ from situation import service as situation
 from situation.brief import Controller as BriefController
 monitor=None
 briefing=None
+hud=None
 SITUATION_ASSETS={f'/situation/{name}':(name+'.html','text/html') for name in ('overlay','analysis','widget')}
 SITUATION_ASSETS['/situation/preview']=SITUATION_ASSETS['/situation/overlay']
 SITUATION_ASSETS.update({f'/situation/{name}.js':(name+'.js','text/javascript') for name in ('overlay','analysis','widget','poll','strip')})
@@ -96,6 +97,8 @@ def merge_library(folder, token):
                 monitor.reload_preferences()
             if briefing and 'brief' in keys:
                 briefing.reload()
+            if hud and 'score_hud' in keys:
+                hud.reload()
             with closing(db()) as c:
                 if post and 'post_popup' in keys:
                     post.enabled=c.execute("SELECT value FROM settings WHERE id='post_popup'").fetchone()==('1',)
@@ -167,6 +170,7 @@ class Handler(BaseHTTPRequestHandler):
         if review:
             if review[2]=='analysis':return self.send((WEB/'situation/analysis.html').read_bytes(),'text/html')
             return self.send(situation.review(review[1]))
+        if self.path=='/hud':return self.send(hud.command())
         if self.path=='/brief' and briefing:return self.send(briefing.status())
         if self.path=='/library':return self.send(library())
         chat_request=re.fullmatch(r'/game/([0-9a-f]{24})/chat',self.path)
@@ -204,9 +208,17 @@ class Handler(BaseHTTPRequestHandler):
                 size=int(self.headers.get('Content-Length','0'))
                 if not 0<size<=32:raise ValueError()
                 value=i18n.save(json.loads(self.rfile.read(size)))
+                if hud:hud.wake()
             except (ValueError,TypeError):return self.send_error(400)
             except OSError:return self.send_error(500)
             return self.send(value)
+        if self.path=='/hud':
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=256:raise ValueError()
+                return self.send(hud.command(json.loads(self.rfile.read(size))))
+            except (TypeError,ValueError):return self.send_error(400)
+            except sqlite3.Error:return self.send_error(500)
         if self.path=='/brief' and briefing:
             try:
                 size=int(self.headers.get('Content-Length','0'))
@@ -335,7 +347,9 @@ if __name__=='__main__':
     from live import Watcher
     from postgame import Postgame
     monitor=situation.Monitor()
-    briefing=BriefController(monitor)
+    from situation.hud import Hud
+    hud=Hud(monitor)
+    briefing=BriefController(monitor,hud)
     threading.Thread(target=monitor.run,daemon=True,name='situation-monitor').start()
     try:
         compat=LocalServer(('127.0.0.1',18647),LegacySource)
@@ -361,8 +375,11 @@ if __name__=='__main__':
     if '--test' not in sys.argv:
         software.start()
         briefing.start()
+        threading.Thread(target=hud.run, args=(briefing,),daemon=True,name='score-hud').start()
     threading.Thread(target=start_services,daemon=True).start()
     print(tr('风暴小本本')+'  '+url+'\n'+tr('保持此窗口运行即可自动识别加载阵容并导入赛后录像。'),flush=True)
     if '--test' not in sys.argv:webbrowser.open(url)
     try:server.serve_forever()
-    finally:briefing.close()
+    finally:
+        hud.close()
+        briefing.close()

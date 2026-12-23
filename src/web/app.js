@@ -424,7 +424,8 @@ function situationView(){
    <div class="tools"><input readonly id="source-${page}" aria-label="${title+tr("地址")}" value="${E(location.origin+'/situation/'+page)}">
     <button data-copy="${page}">${tr("复制地址")}</button><a target="_blank" rel="noopener" href="/situation/${page}">${action} ↗</a></div>
    </article>`).join('')+
-  '</div>'+briefSection+recapSection
+  '</div>'+hudSection+briefSection+recapSection
+ mountHud()
  mountBrief()
  recapEditor()
  for(const btn of document.querySelectorAll('[data-copy]'))btn.onclick=async()=>{
@@ -560,6 +561,94 @@ function mountBrief(){
  demo.onclick=()=>syncBrief('preview')
  syncBrief()
 }
+const hudSection=`<article class="pad briefCard hudCard">
+ <div class="row"><h2>${tr("游戏内浮窗")}</h2><label class="releaseChoice"><input id="hudOn" type="checkbox" disabled>${tr("对局中自动显示")}</label></div>
+ <div class="tools">
+  <span class="briefShortcut">${tr("快捷键")} <kbd>Ctrl + F7</kbd></span>
+  <span class="muted">${tr("本局显示或隐藏，终局自动收起。下一局沿用自动显示设置。")}</span>
+  <span id="hudKeyStatus" role="status"></span>
+ </div>
+ <div class="tools">
+ <label>${tr("宽度")} <output style="display:inline-block;width:64px;font-variant-numeric:tabular-nums" id="hudW"></output><input type="range" id="hudWidth" style="width:min(260px,58vw);height:28px;padding:0;cursor:pointer;accent-color:#5849ce;touch-action:pan-y" min="220" max="704" disabled></label>
+ <label>${tr("不透明度")} <output style="display:inline-block;width:64px;font-variant-numeric:tabular-nums" id="hudA"></output><input type="range" id="hudAlpha" style="width:min(260px,58vw);height:28px;padding:0;cursor:pointer;accent-color:#5849ce;touch-action:pan-y" min="10" max="100" disabled></label>
+ <button class="primary" id="hudEdit" disabled>${tr("预览并拖动")}</button>
+ <button id="hudReset" disabled>${tr("重置位置和外观")}</button></div>
+ <div style="display:flex;align-items:center;gap:18px;margin:14px 0;flex-wrap:wrap">
+ <div id="hudScreen" aria-label="${tr("桌面位置预览")}" style="position:relative;width:min(320px,100%);background:linear-gradient(145deg,#243657,#101929);border-radius:6px;overflow:hidden">
+ <div id="hudBox" style="position:absolute;background:#101927;box-shadow:inset 0 0 0 2px #76daff;border-radius:3px;display:grid;place-items:center">
+ <div style="width:75%;height:34%;border-top:2px solid #54c7ff;border-bottom:2px solid #ff727b"></div></div></div>
+ <div><b>${tr("桌面位置预览")}</b><p id="hudCoords" style="font-variant-numeric:tabular-nums"></p><span class="muted" id="hudInfo"></span></div></div>
+ <small>${tr("拖动桌面浮窗，松手自动保存位置。右键或等待 2 分钟锁定。锁定后鼠标穿透。建议使用无边框窗口模式。")}</small></article>`
+function mountHud(){
+ const [on,w,a,edit,reset,info]=['On','Width','Alpha','Edit','Reset','Info'].map(k=>$('hud'+k))
+ let editing=false, queue=Promise.resolve(), timer, revision=0
+ function labels(){
+  $('hudW').textContent=w.value+' px'
+  $('hudA').textContent=a.value+'%'
+ }
+ let current, raf=0
+ function render(c){
+   const [left,top,sw,sh]=c.desktop||[0,0,screen.width,screen.height]
+   const height=Math.round(c.width*240/352)
+   $('hudScreen').style.aspectRatio=sw+'/'+sh
+   Object.assign($('hudBox').style,{left:100*(c.x-left)/sw+'%',top:100*(c.y-top)/sh+'%',
+    opacity:c.opacity/100,width:100*c.width/sw+'%',height:100*height/sh+'%'})
+   $('hudCoords').textContent='X '+c.x+'　 Y '+c.y+'　 ·　 '+c.width+' × '+height+' px'
+ }
+ function sync(body){
+  const id=++revision
+  queue=queue.then(()=>{
+   if(body?.preview && id!==revision)return
+   return req('hud',body)
+  }).then(c=>{
+   if(body?.preview)return
+   if(!info.isConnected||id!==revision)return
+   if(c.error)throw Error(c.error)
+   for(const el of [on,w,a,edit,reset])el.disabled=false
+   on.checked=c.enabled
+   w.value=c.width
+   a.value=c.opacity
+   labels()
+   current=c
+   render(c)
+   editing=c.edit
+   edit.textContent=editing?tr('完成调整'):tr('预览并拖动')
+   $('hudKeyStatus').textContent=c.hotkeyConflict?tr("Ctrl + F7 已被占用，请检查其他程序的快捷键。"):''
+   info.textContent=c.saveFailed?tr('浮窗设置读写失败，请刷新重试')
+    :c.nativeFailed?tr("游戏内浮窗未连接，正在重试…")
+    :editing?tr('可拖动 · 无实时数据时显示示例')
+    :c.matchOverride===true?tr("本局已临时开启"):c.matchOverride===false?tr("本局已临时隐藏")
+    :on.checked?tr('已锁定 · 收到本局数据后显示'):tr('已关闭')
+   clearTimeout(timer)
+   timer=setTimeout(function refresh(){
+    if(!info.isConnected||id!==revision)return
+    if(document.hidden)timer=setTimeout(refresh,2000)
+    else sync()
+   },editing?350:2000)
+  }).catch(()=>{info.textContent=tr('浮窗设置读写失败，请刷新重试')})
+ }
+ on.onchange=()=>sync({enabled:on.checked})
+ edit.onclick=()=>sync({edit:!editing})
+ reset.onclick=()=>sync({x:24,y:120,width:352,opacity:90,edit:true})
+ const values=()=>({width:+w.value,opacity:+a.value})
+ w.oninput=a.oninput=()=>{
+  ++revision
+  clearTimeout(timer)
+  labels()
+  render({...current,...values()})
+  if(!raf)raf=requestAnimationFrame(()=>{
+   raf=0
+   sync({...values(),preview:true})
+  })
+ }
+ w.onchange=a.onchange=()=>{
+  cancelAnimationFrame(raf)
+  raf=0
+  sync(values())
+ }
+ sync()
+}
+
 async function liveView(){
  $('main').innerHTML=("<article class=\"pad\"><h2 id=\"liveStatus\">"+tr("正在检查…")+"</h2></article><article class=\"pad\"><div class=\"tools\"><label>"+tr("加载时自动弹出")+"<select id=\"enabled\">")+opt('yes',tr("开启"))+opt('no',tr("关闭"))+("</select></label><label>"+tr("历史范围")+"<select id=\"range\">")+opt('all',tr("合并目录账号"))+opt('current',tr("仅本局账号"))+("</select></label><label>"+tr("自动隐藏")+"<select id=\"seconds\">")+[20,30,45,90,0].map(n=>opt(n,n?n+(" "+tr("秒")):tr("手动隐藏"))).join('')+("</select></label><label>"+tr("本人识别")+"<select style=\"max-width:290px\" id=\"who\">")+opt('',tr("自动识别"))+[...owners.keys()].map(id=>opt(id,name(id)+' · '+id)).join('')+("</select></label></div><div class=\"tools\"><button class=\"primary\" id=\"demo\">"+tr("预览上一局")+"</button><button id=\"showLive\">"+tr("重新显示")+"</button><button id=\"endLive\">"+tr("清除画面")+"</button></div><p class=\"muted\">"+tr("拖动标题移动浮窗　·　Alt + Shift + H 显示或隐藏")+"</p></article><article id=\"livePanel\"></article>")
  const target=$('liveStatus')
@@ -1044,7 +1133,7 @@ $('skipRelease').onclick=()=>setSoftware('skip')
 function openMerge(){
  const dialog=$('mergeDialog'),path=$('oldFolder'),pick=$('pickOld'),go=$('mergeGo'),cancel=$('mergeCancel')
  const status=$('mergeStatus'),summary=$('mergeSummary'),info=$('mergeInfo')
- const labels={replay_folder:tr("录像目录"),live:tr("赛前浮窗"),post_popup:tr("赛后弹窗"),situation_live:tr("局势直播"),situation_recap:tr("终局回顾"),situation_style:tr("直播样式"),brief:tr("局中简报")}
+ const labels={replay_folder:tr("录像目录"),live:tr("赛前浮窗"),post_popup:tr("赛后弹窗"),situation_live:tr("局势直播"),situation_recap:tr("终局回顾"),situation_style:tr("直播样式"),brief:tr("局中简报"),score_hud:tr("游戏内浮窗")}
  let token='',done=false,busy=false,needsFolder=false
  function reset(message=''){
   token=''

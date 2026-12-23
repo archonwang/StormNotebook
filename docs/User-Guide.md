@@ -14,7 +14,7 @@ If you don't see a selector, close the old console and start v1.2.3 or later. Bo
 
 ## Manual updates and migration
 
-To update in place, select **Check & update** under **Replay Library** in v1.2.3 or **Updates** in v1.2.4. Once the download finishes, close the console and restart the original launcher. Use the following process for a separate installation or a move to another PC.
+To update in place, select **Check & update** under **Replay Library** in v1.2.3 or **Updates** in v1.2.4 or later. Once the download finishes, close the console and restart the original launcher. Use the following process for a separate installation or a move to another PC.
 
 ### 1. Prepare both folders
 
@@ -73,9 +73,19 @@ If someone shows 45 games and 66.7% under **My WR with**, you won about two thir
 - Set **History → Current account** for one account. If automatic detection picks the wrong player, select your account under **My account**.
 - If the preview works but a real roster doesn't appear, check whether the game wrote the loading information and whether the account is identifiable. Try borderless mode if exclusive fullscreen hides the window.
 
-## Check a match with a hotkey
+## In-game overlay and match brief
 
-Start Storm Notebook before loading into the map. Press **Ctrl + F8** to show a click-through brief above the game for **5 seconds**. Press again to fetch the latest available data and restart the timer. **Alt + Shift + H** controls only the pregame roster.
+Start Storm Notebook before loading into the map. You can close the browser and leave the console running. Both controls are in **Live Analysis** and work with streaming off. Automatic display and the brief hotkey are off by default on first use.
+
+### In-game overlay
+
+Once the gates open, press **Ctrl + F7** to show or hide the overlay for this match. It closes at match end. Select **Show automatically during matches** to display it every game when data arrives. The hotkey leaves this preference unchanged.
+
+Choose **Preview and drag**. Release the mouse to save the position and use the sliders to adjust width and opacity. Right-click the overlay, finish editing in the app or wait two minutes to lock it. A locked overlay lets clicks through to the game.
+
+### Match brief
+
+Select **Enable hotkey** under **Match brief**. Press **Ctrl + F8** to show a click-through brief above the game for **5 seconds**. Press again to fetch the latest available data and restart the timer. **Alt + Shift + H** controls only the pregame roster.
 
 In **Live Analysis → Match brief**, click **Preview brief** for an example. The hotkey is fixed at **Ctrl + F8**. You can turn it off or set a duration of 3, 5 or 8 seconds. On upgrade or import, the app replaces earlier shortcuts with Ctrl + F8 and keeps the on/off setting and duration. If registration fails, free this shortcut in the other application and click **Retry hotkey**.
 

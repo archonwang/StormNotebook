@@ -172,6 +172,7 @@ class BriefTest(unittest.TestCase):
                 pass
 
         ctrl = brief.Controller(self.monitor)
+        ctrl.config = dict(brief.DEFAULT, enabled=True)
         ctrl.proc = child = Child(b"conflict\n")
         ctrl._listen(child)
         self.assertEqual(ctrl.state, "conflict")

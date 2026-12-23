@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.2.5",
+    "date": "2026-12-23",
+    "zh-CN": [
+      "游戏内浮窗与局内快捷键",
+      "在「局势直播 → 游戏内浮窗」中点「预览并拖动」，可调整位置、宽度和不透明度。锁定后鼠标可以穿透浮窗操作游戏。无需开启直播，关闭浏览器页面后仍能显示。",
+      "按 Ctrl + F7 显示或隐藏本局浮窗，终局自动收起。想每局都显示，可勾选「对局中自动显示」。",
+      "在「局势直播 → 局中简报」启用 Ctrl + F8 后，可查看 3、5 或 8 秒的简报。首次使用时，浮窗自动显示和简报快捷键都默认关闭。升级保留已保存的选择。",
+      "感谢 @0v0orange 在 PR #1 中贡献游戏内浮窗，并在 PR #3 中提出复用局势小窗绘制逻辑的建议。新版浮窗和简报共用一个 C# 原生进程。"
+    ],
+    "en": [
+      "In-game overlay and match hotkeys",
+      "Open Live Analysis → In-game overlay and choose Preview and drag to adjust position, width and opacity. The locked overlay lets clicks through. It works with streaming off and all browser tabs closed.",
+      "Press Ctrl + F7 to show or hide the overlay for this match. It closes at match end. Select Show automatically during matches to see it every game.",
+      "Enable Ctrl + F8 under Live Analysis → Match brief for a 3, 5 or 8 second brief. Automatic overlay display and the brief hotkey are off by default on first use. Upgrades keep your saved settings.",
+      "Thanks to @0v0orange for contributing the in-game overlay in PR #1 and suggesting reuse of the scoreboard renderer in PR #3. The overlay and brief now share one native C# process."
+    ]
+  },
+  {
     "version": "1.2.4",
     "date": "2026-12-22",
     "zh-CN": [

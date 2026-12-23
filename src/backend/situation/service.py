@@ -222,9 +222,11 @@ class StripHighlights:
 
 
 class Match:
-    def __init__(self, folder, emit):
+    def __init__(self, folder, emit, finish_local=None):
         self.folder = folder
         self.emit = emit
+        self.finish_local = finish_local
+        self.local_finished = self.unscored = False
         self.stream = stream.Tracker()
         self.stamps = {}
         self.lobby = self.name = ""
@@ -256,12 +258,12 @@ class Match:
         if self.status["state"] != "ended":
             self.publish("closed", "临时记录已关闭" if self.status["frame"] else "等待新对局")
 
-    def update(self, files):
+    def update(self, files, score=True):
         from live import decode
 
-        dirty = False
+        dirty = score and self.unscored
         v = files[stream.LOBBY]
-        if v and v[1] and self.stamps.get(stream.LOBBY) != v:
+        if score and v and v[1] and self.stamps.get(stream.LOBBY) != v:
             raw = stream.read_snapshot(self.folder, stream.LOBBY, v)
             try:
                 info = decode(raw)
@@ -277,11 +279,25 @@ class Match:
         if t and t[1] and self.stamps.get(stream.TRACKER) != t:
             raw = stream.read_snapshot(self.folder, stream.TRACKER, t)
             if not raw.startswith(self.stream.prefix):
-                self.__init__(self.folder, self.emit)
+                self.__init__(self.folder, self.emit, self.finish_local)
                 return
             self.stamps[stream.TRACKER] = t
             dirty = self.stream.feed(raw) or dirty
+        # Stop the local windows before final scoring. OBS still receives its
+        # normal final batch and independently timed recap.
+        if not self.local_finished and (self.stream.done or self.stream.core_destroyed or
+                (self.stream.gate and stream.finalized(self.folder, files))):
+            self.local_finished = True
+            if self.finish_local:
+                self.finish_local(self.status["id"])
         if not dirty:
+            return
+        # Ctrl+F7 alone needs the match boundary, not continuous model inference.
+        self.unscored = not score
+        if not score:
+            if self.stream.gate and not self.local_finished and not self.status["openedAt"]:
+                self.status = dict(self.status, openedAt=time.time())
+                self.publish("opening", "已开门，等待首批局势数据")
             return
         m = self.lobby or self.stream.guess()
         if not m:
@@ -370,9 +386,13 @@ class Monitor:
         self.preview = None
         self.lock = threading.Lock()
         self.changed = threading.Event()
+        # Separate event: waking the HUD must not restart the tracker.
+        self.local_changed = threading.Event()
+        self.finished_id = None
         self.generation = 0
         self.enabled = bool(row and row[0] == "1")
         self.local = False
+        self.local_users = set()
         self.snapshot = idle(self.enabled)
         self._latest = self.snapshot
 
@@ -449,6 +469,8 @@ class Monitor:
             if status["state"] == "ended":
                 status = dict(status, recap=self.recap)
             self._latest = status, payload
+            if self.local_users.intersection(('hud', 'hud-key')):
+                self.local_changed.set()
             if self.enabled:
                 if self._match_on_air(status, time.time()):
                     self.preview = None
@@ -456,7 +478,17 @@ class Monitor:
 
     def local_snapshot(self):
         with self.lock:
+            status = self._latest[0]
+            if (self.finished_id and status.get("id") == self.finished_id
+                    and status["state"] not in ("ended", "closed")):
+                return dict(status, state="closed", frame=None), b"{}"
             return self._latest
+
+    def finish_local(self, match_id):
+        with self.lock:
+            if match_id == self._latest[0].get("id"):
+                self.finished_id = match_id
+                self.local_changed.set()
 
     def _update_watch(self, was_active):
         # Both outputs consume a single tracker. Toggling one must not reset
@@ -465,12 +497,14 @@ class Monitor:
         if active != was_active:
             self.generation += 1
             self._latest = idle(active)
+            self.local_changed.set()
             self.changed.set()
 
-    def set_local(self, value):
+    def set_local(self, value, source="brief"):
         with self.lock:
             was_active = self.enabled or self.local
-            self.local = value
+            (self.local_users.add if value else self.local_users.discard)(source)
+            self.local = bool(self.local_users)
             self._update_watch(was_active)
 
     def configure(self, value):
@@ -533,20 +567,23 @@ class Monitor:
                     continue
                 replaced = a and t and (a[0] != t[0] or t[1] < a[1])
                 if active is None or active.folder != path or replaced or active.missing is not None:
-                    active = Match(path, publish)
+                    active = Match(path, publish, self.finish_local)
                 elif (
-                    active.status["state"] == "ended"
+                    (active.status["state"] == "ended" or active.local_finished)
                     and files[stream.LOBBY]
                     and old.get(stream.LOBBY) != files[stream.LOBBY]
                 ):
-                    active = Match(path, publish)
+                    active = Match(path, publish, self.finish_local)
             previous = slots
             if active:
-                if active.folder in slots:
+                files = slots.get(active.folder)
+                if files and (files[stream.TRACKER] or stream.TRACKER not in active.stamps):
                     active.missing = None
                     if active.status["state"] != "ended":
                         try:
-                            active.update(slots[active.folder])
+                            with self.lock:
+                                score = self.enabled or self.local_users != {"hud-key"}
+                            active.update(files, score=score)
                             problem = ""
                         except OSError:
                             pass

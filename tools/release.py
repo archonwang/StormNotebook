@@ -20,7 +20,7 @@ BACKEND = """
     updater.py launcher.py i18n.py project_paths.py
 """.split()
 BACKEND += ['situation/'+n for n in '''
-    __init__.py service.py stream.py brief.py
+    __init__.py service.py stream.py brief.py hud.py
     model/rules.json model/create.txt model/convert.txt model/travel.txt model/more45_broad.txt
     model/more45_push.txt model/surv.npy model/surv_new.npy
 '''.split()]
@@ -51,10 +51,10 @@ PREVIEWS = {
 }
 SOURCE = COMMON + list(PROGRAM.values()) + list(PREVIEWS) + """
     .gitignore .gitattributes requirements.txt README.md README.en.md CONTRIBUTING.md
-    src/native/Chat.cs src/native/Lobby.cs src/native/Overlay.cs src/native/Bridge.csproj
+    src/native/Chat.cs src/native/Lobby.cs src/native/Overlay.cs src/native/ScoreHud.cs src/native/Bridge.csproj
     tools/build_obs_tracks.py tools/build.ps1 tools/release.py tools/python.ps1 tools/extract_msi.py
     tests/smoke.py tests/test_i18n.py tests/test_migration.py tests/test_updates.py
-    tests/test_situation.py tests/test_brief.py tests/test_layout.py
+    tests/test_situation.py tests/test_brief.py tests/test_hud.py tests/test_layout.py
 """.split()
 START = f"""风暴小本本  v{VERSION}  |  Windows x64
 
@@ -77,7 +77,7 @@ https://pan.quark.cn/s/69faf75e49cb
 黑色窗口最小化就行。只关网页，后台还会继续跑。要退出就关掉黑色窗口。
 左侧「版本更新」可查看版本号和历次更新记录。自动更新默认关闭，开启后新版下次启动生效。
 赛前阵容去「对局浮窗」，局中分数去「局势直播」。想回看就点「对局记录 → 查看 → 分析该局」。详细步骤看「使用指南.txt」，这次的改动看 CHANGELOG.md。
-游戏中按 Ctrl + F8 看 5 秒局势简报，再按刷新。快捷键固定，可在「局势直播 → 局中简报」关闭或调整显示时长。无需开启直播。
+按 Ctrl + F7 显示或隐藏本局浮窗，终局自动收起。可在「局势直播」中分别开启浮窗自动显示和 Ctrl + F8 局中简报。两项默认关闭，无需开启直播。
 分享给朋友请发原压缩包，自己用过的文件夹里有个人记录。
 
 Copyright (c) 2026 Storm Notebook contributors
@@ -97,7 +97,7 @@ Upgrading manually? Close the old version. Choose Merge old library in the
 new copy and select the old launcher folder. Keep the original replays.
 See User Guide.txt for migration, backups and troubleshooting.
 
-Ctrl + F8 shows the match brief for 5 seconds. Turn it off or set its duration under Live Analysis.
+Ctrl + F7 toggles the overlay for this match. It closes at match end. Under Live Analysis, enable automatic display or the Ctrl + F8 match brief. Both are off by default and work with streaming off.
 Alt + Shift + H toggles the pregame roster. Close the console to exit.
 Only share the original ZIP. Your working folder contains personal data.
 

@@ -2,17 +2,17 @@
 
 [简体中文](README.md) · English · [User guide](docs/User-Guide.md) · [Contribute replays or help train the models](#help-train-the-next-model)
 
-**Recognize familiar players during loading, check the match with Ctrl + F8, and find the fight that changed the game.**
+**Recognize familiar players during loading, press Ctrl + F7 to see the score in game, and find the moment that changed the match.**
 
 Storm Notebook is a free, open-source Heroes of the Storm replay library and match analysis tool for 64-bit Windows 10 and 11. It runs locally. You don't need an account, and the app never uploads replays, chat or tags automatically.
 
-**[Download Storm Notebook v1.2.4 for Windows x64](https://github.com/worcher/StormNotebook/releases/download/v1.2.4/StormNotebook-v1.2.4-windows-x64.zip)** · [Source with dependencies](https://github.com/worcher/StormNotebook/releases/download/v1.2.4/StormNotebook-v1.2.4-source.zip) · [Updates and migration](#updates-and-migration)
+**[Download Storm Notebook v1.2.5 for Windows x64](https://github.com/worcher/StormNotebook/releases/download/v1.2.5/StormNotebook-v1.2.5-windows-x64.zip)** · [Source with dependencies](https://github.com/worcher/StormNotebook/releases/download/v1.2.5/StormNotebook-v1.2.5-source.zip) · [Updates and migration](#updates-and-migration)
 
-## What's new in v1.2.4
+## What's new in v1.2.5
 
-- Choose **Minimal** in Live Analysis for a one-line overlay that highlights performance swings and core threat trends. Classic remains the default.
-- Your team appears in blue on its starting side across the stream, match brief and post-game analysis. The brief now uses **Ctrl + F8**, keeping your display duration and on/off setting.
-- Open **Updates** in the sidebar for offline release notes, update controls and library migration.
+- Press **Ctrl + F7** to check team advantage, performance and core threat. Press again to hide the overlay. It closes automatically at match end.
+- Open **Live Analysis → In-game overlay** and choose **Preview and drag** to adjust position, width and opacity. Once locked, the overlay lets clicks pass through to the game.
+- The overlay and match brief share one native C# process. Keep Storm Notebook running and feel free to close the browser tabs.
 
 ## Run the bilingual version
 
@@ -22,13 +22,16 @@ Extract either ZIP to a writable folder and double-click **Start Storm Notebook.
 
 Select your replay folder, usually `Documents\Heroes of the Storm\Accounts`, and click **Start import**. If you have an older installation, [merge your existing library](#updates-and-migration) before scanning.
 
-## Match brief
+## In-game overlay and match brief
 
-Start Storm Notebook before loading into the map. Press **Ctrl + F8** to see levels, heroes alive, estimated core threat and the five factors behind the current lead. The brief lets clicks through and disappears after **5 seconds**. Press again to refresh the data and restart the timer.
+Under **Live Analysis**, automatic overlay display and the match brief hotkey are both off by default. Both work with streaming off.
+
+- **In-game overlay** — Select **Show automatically during matches** to keep the scoreboard visible. Press **Ctrl + F7** to show or hide it for the current match. It closes at match end and follows your saved setting next match.
+- **Match brief** — Select **Enable hotkey**, then press **Ctrl + F8** to see levels, heroes alive, estimated core threat and the five factors behind the current lead. The brief lets clicks through and disappears after **5 seconds** by default. Press again to refresh the data and restart the timer.
 
 ![Example match brief. Blue leads by 35 overall, while Red leads in lane pressure.](docs/brief.en.png)
 
-Under **Live Analysis → Match brief**, click **Preview brief** to try it. The shortcut is fixed at **Ctrl + F8**. You can disable it or set a duration of 3, 5 or 8 seconds. Upgrades and library imports retain the on/off setting and duration. The brief works with streaming off. If it's hidden in exclusive fullscreen, try borderless mode. Full desktop capture may include private windows.
+Under **Live Analysis → Match brief**, click **Preview brief** to try it. You can set a duration of 3, 5 or 8 seconds. Upgrades and library imports retain the on/off setting and duration. If it's hidden in exclusive fullscreen, try borderless mode. Full desktop capture may include private windows.
 
 ## Review a match
 
@@ -81,7 +84,7 @@ Contributions are voluntary. Replays may contain names, account identifiers and 
 
 ## Updates and migration
 
-In v1.2.3, use **Replay Library → Check & update**. In v1.2.4, open **Updates** in the sidebar to read release notes or select **Check & update** to check stable GitHub releases. Automatic updates are optional and off by default. Once installed, an update takes effect when you close the console and restart the original launcher.
+In v1.2.3, use **Replay Library → Check & update**. In v1.2.4 or later, open **Updates** in the sidebar to read release notes or select **Check & update** to check stable GitHub releases. Automatic updates are optional and off by default. Once installed, an update takes effect when you close the console and restart the original launcher.
 
 For a manual upgrade, get the Windows ZIP from [GitHub Releases](https://github.com/worcher/StormNotebook/releases/latest) or the [Quark Drive mirror](https://pan.quark.cn/s/69faf75e49cb). Check the version and language support. The mirror may lag behind.
 
@@ -90,5 +93,9 @@ For a manual upgrade, get the Windows ZIP from [GitHub Releases](https://github.
 3. Check the preview and click **Confirm merge**. Storm Notebook first backs up the current database, then merges matches, tags and missing settings. It keeps the old library intact.
 
 Keep the original replays separately. If the path changed, use **Replay Library → Save & scan**. Only use manual copying as a last resort with a fresh, empty installation. [Migration rules and recovery](docs/User-Guide.md#manual-updates-and-migration) cover both methods.
+
+## Contributors
+
+Thanks to [@0v0orange](https://github.com/0v0orange) for contributing the **in-game overlay** in [PR #1](https://github.com/worcher/StormNotebook/pull/1). Their suggestion to reuse the scoreboard renderer in [PR #3](https://github.com/worcher/StormNotebook/pull/3) also helped shape the new native overlay.
 
 [User guide](docs/User-Guide.md) · [Build and packaging notes in Chinese](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY.md) · [MIT license](LICENSE)

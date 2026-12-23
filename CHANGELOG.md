@@ -1,12 +1,21 @@
 # 更新记录
 
-## 本地构建 · 2026-12-22
+## [v1.2.5](https://github.com/worcher/StormNotebook/releases/tag/v1.2.5) · 2026-12-23
 
-- 对局浮窗新增「当前英雄」列，常用英雄改成头像加出场数。本人单独排在首行，本方视角用高亮显示，接上 v1.2.4 的阵营视角。
+- 在「局势直播 → 游戏内浮窗」预览浮窗，拖动定位，调整宽度和不透明度。锁定后鼠标可以穿透浮窗操作游戏。
+- 按 Ctrl + F7 显示或隐藏本局浮窗，终局自动收起。下一局沿用「对局中自动显示」的设置。
+- 在「局势直播 → 局中简报」启用 Ctrl + F8 后，可查看 3、5 或 8 秒的计时简报。首次使用时，浮窗自动显示和简报快捷键都默认关闭。升级保留已保存的设置。
+- 游戏内浮窗与简报共用一个 C# 原生进程。保持小本本运行即可，无需开启直播或保留浏览器页面。
+- 感谢 [@0v0orange](https://github.com/0v0orange) 在 [PR #1](https://github.com/worcher/StormNotebook/pull/1) 中贡献游戏内浮窗，并在 [PR #3](https://github.com/worcher/StormNotebook/pull/3) 中提出复用局势小窗绘制逻辑的建议。
+
+## 本地构建 · 2026-12-23
+
+- 对局浮窗和标签编辑器标记组队成员：同组用同色 ★，散人用 ⚪。直播源的阵容表同步显示组队标记。
+- 对局浮窗新增「当前英雄」列，常用英雄改成头像加出场数。本人单独排在首行，本方视角用高亮显示。
 - 网页端的战绩、英雄榜、玩家列表、对局记录、聊天、OBS 直播源和赛后标签编辑器同步显示英雄头像，缺图时回退为英雄名。
-- 英雄头像素材（assets/heroes，含头像、徽章、微缩和竖版）随程序和源码包发布，网页新增 favicon。资源目录按 v1.2.4 的 src/resources 整理，英雄属性映射改从 src/resources/hero-attributes.json 读取。
+- 英雄头像素材（assets/heroes，含头像、徽章、微缩和竖版）随程序和源码包发布，网页保留 favicon。英雄属性映射从 src/resources/hero-attributes.json 读取。
 - 启动脚本支持 .build 内的 Python，并按 3.13 → 3.12 → 3.14 → 任意可用版本自动挑选带 Tk 的解释器。
-- 合并上游 v1.2.4：极简直播样式、阵营视角、固定 Ctrl + F8 简报快捷键、左侧「版本更新」页，源码按 src/backend、src/web、src/native、src/resources 分目录。
+- 合并上游 v1.2.4 与 v1.2.5：极简直播样式、阵营视角、版本更新页、游戏内浮窗（Ctrl + F7）与统一原生进程。
 
 ## [v1.2.4](https://github.com/worcher/StormNotebook/releases/tag/v1.2.4) · 2026-12-22
 
