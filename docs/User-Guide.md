@@ -68,6 +68,7 @@ In **Roster Overlay**, turn on **Show on loading screen**. When Storm Notebook c
 
 If someone shows 45 games and 66.7% under **My WR with**, you won about two thirds of your decided games together. A result of 40% under **My WR vs.** is your win rate when they were on the opposing side. A dash means there's no usable result. An asterisk marks a count that includes games with unknown outcomes.
 
+- A star before a name marks players who queued together. Players in the same party share a color, and a hollow circle marks a solo player. The lineup table in the roster overlay and the post-game tag editor use the same marks.
 - Drag the title bar to move the window. **Alt + Shift + H** hides or shows it again.
 - The default is 30 seconds. A previous 45-second setting changes to 30 once during migration. You can set it back. Available durations are 20, 30, 45 and 90 seconds, plus manual hiding.
 - Set **History → Current account** for one account. If automatic detection picks the wrong player, select your account under **My account**.
@@ -81,13 +82,13 @@ Start Storm Notebook before loading into the map. You can close the browser and 
 
 Once the gates open, press **Ctrl + F7** to show or hide the overlay for this match. It closes at match end. Select **Show automatically during matches** to display it every game when data arrives. The hotkey leaves this preference unchanged.
 
-Choose **Preview and drag**. Release the mouse to save the position and use the sliders to adjust width and opacity. Right-click the overlay, finish editing in the app or wait two minutes to lock it. A locked overlay lets clicks through to the game.
+Choose **Preview and drag**. Without live data, the overlay shows a sample first. Release the mouse to save the position and use the sliders to adjust width and opacity. Right-click the overlay, finish editing in the app or wait two minutes to lock it. A locked overlay lets clicks through to the game.
 
 ### Match brief
 
 Select **Enable hotkey** under **Match brief**. Press **Ctrl + F8** to show a click-through brief above the game for **5 seconds**. Press again to fetch the latest available data and restart the timer. **Alt + Shift + H** controls only the pregame roster.
 
-In **Live Analysis → Match brief**, click **Preview brief** for an example. The hotkey is fixed at **Ctrl + F8**. You can turn it off or set a duration of 3, 5 or 8 seconds. On upgrade or import, the app replaces earlier shortcuts with Ctrl + F8 and keeps the on/off setting and duration. If registration fails, free this shortcut in the other application and click **Retry hotkey**.
+In **Live Analysis → Match brief**, click **Preview brief** for an example. The preview stays on this PC. The hotkey is fixed at **Ctrl + F8**. You can turn it off or set a duration of 3, 5 or 8 seconds. On upgrade or import, the app replaces earlier shortcuts with Ctrl + F8 and keeps the on/off setting and duration. If registration fails, free this shortcut in the other application and click **Retry hotkey**.
 
 - The top row shows the map, the game clock at the sample and how long ago the data arrived. The game writes in batches. After 60 seconds without an update, the brief warns that the data is stale.
 - The middle shows the lead, levels, living heroes and each team's estimated chance of winning within 45 seconds. The five lower tiles compare levels, structures, lanes, resources and objectives.
