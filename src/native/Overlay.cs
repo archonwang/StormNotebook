@@ -15,6 +15,7 @@ public class Fav {
 public class Row {
     public string name,tag,fav,ally,enemy,side,hero;
     public bool hasTag;
+    public int party;
     public Fav[] favs;
 }
 public class PanelData {
@@ -295,6 +296,14 @@ class Overlay:Form {
             TextRenderer.DrawText(g,value,f,new Rectangle(S(x),S(y),S(w),S(h)),ColorTranslator.FromHtml(color),
                TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
     }
+    // 组队标记用符号列在同一位置居中，多个组队时按编号换色以便区分。
+    static readonly string[] partyColors={"#ff6ec7","#5fd4ff","#ffd93d","#7dff8a","#c08bff"};
+    static string PartyColor(int n){return partyColors[(n-1)%partyColors.Length];}
+    void mark(Graphics g,int x,int y,int w,int h,string value,string color,float size){
+        using(var f=new Font("Segoe UI Symbol",size*scale,FontStyle.Bold,GraphicsUnit.Pixel))
+            TextRenderer.DrawText(g,value,f,new Rectangle(S(x),S(y),S(w),S(h)),ColorTranslator.FromHtml(color),
+               TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.NoPadding);
+    }
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;
         box(g,0,0,width,height,"#141c34");
@@ -302,7 +311,8 @@ class Overlay:Form {
         label(g,14,29,width-72,22,d.subtitle,soft,12);
         label(g,width-36,3,28,43,"×",white,23);
         box(g,0,54,width,26,"#344063");
-        label(g,12,54,240,26,d.english?"Side     Player / Tags":"阵营     玩家 / 标签",white,13);
+        label(g,12,54,52,26,d.english?"Side":"阵营",white,13);
+        label(g,66,54,180,26,d.english?"Player / Tags":"玩家 / 标签",white,13);
         label(g,258,54,64,26,d.english?"Hero":"当前英雄",white,12.5f);
         label(g,328,54,136,26,d.english?"Top heroes · Games":"常用英雄 · 出场数",white,12.5f);
         label(g,470,54,116,26,d.english?"My WR with":"同队 · 我的胜率",mint,12.5f);
@@ -320,9 +330,10 @@ class Overlay:Form {
             string color=me?"#ffda88":(ally?mint:red);
             box(g,0,y,width,47,me?"#1c2c4a":(ally?"#193243":"#332439"));
             box(g,0,y,3,47,color);
-            label(g,12,y,38,47,me?(d.english?"You":"我"):d.english?(ally?"Ally":"Foe"):r.side,color,13,true);
-            label(g,52,y+1,194,23,r.name,white,14,true);
-            label(g,52,y+24,194,21,r.tag,!r.hasTag?soft:"#ffda88",13);
+            label(g,12,y,32,47,me?(d.english?"You":"我"):d.english?(ally?"Ally":"Foe"):r.side,color,13,true);
+            mark(g,46,y,18,47,r.party>0?"★":"⚪",r.party>0?PartyColor(r.party):soft,r.party>0?15f:11f);
+            label(g,66,y+1,180,23,r.name,white,14,true);
+            label(g,66,y+24,180,21,r.tag,!r.hasTag?soft:"#ffda88",13);
             var pick=Hero(Leaderboard(r.hero));
             if(pick!=null)g.DrawImage(pick,S(261),S(y+7),S(57),S(32));
             else label(g,258,y,64,47,"—",soft,13);

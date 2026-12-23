@@ -23,11 +23,27 @@ def decode(raw):
         if not p['id']:p['kind']='Unknown'
     return lobby
 
+def parties(raw,players):
+    """从大厅原始字节里读出组队标记，判定方式与录像导入时一致。"""
+    found,ids={},{}
+    for p in players:
+        uid=p['id']
+        if not uid:continue
+        name=p['name'].encode()
+        hits=[m.start() for m in re.finditer(re.escape(name),raw) if m.start()>=15 and raw[m.start()-1]==len(name)]
+        if len(hits)!=1:continue
+        j=hits[0]
+        if raw[j-2]&32 and raw[j-10]&16 and raw[j-15:j-13]==b'\x40\x00':
+            key=(p['team'],raw[j-10]>>5,raw[j-9:j-2],raw[j-2]&31)
+            if key not in ids:ids[key]=len(ids)+1
+            found[uid]=ids[key]
+    return found
+
 def match_id(lobby):
     ids=sorted(p['id'] for p in lobby['players'] if p['kind']=='Human')
     return hashlib.sha256(dump([lobby['build'],lobby['seed'],ids]).encode()).hexdigest()[:24]
 
-def summary(lobby,lib,config,title,preview=None):
+def summary(lobby,lib,config,title,preview=None,groups=None):
     roster=lobby['players']
     people=[p for p in roster if p['kind']=='Human']
     ids=[p['id'] for p in people]
@@ -89,6 +105,7 @@ def summary(lobby,lib,config,title,preview=None):
         return text,items
 
     portraits=lib.get('heroPortraits') or {}
+    groups=groups or {}
     rows=[]
     for p in sorted(roster,key=lambda p:p['team']!=me['team']):
         if p is me:continue
@@ -100,13 +117,15 @@ def summary(lobby,lib,config,title,preview=None):
             hasTag=uid in lib['tags'],tag=lib['tags'].get(uid,'无标签') if human else '—',
             fav=fav,favs=favs,hero=hero_attrs.get(p.get('hero') or '','') if human else '',
             ally=result(h['ally']) if h else '—',enemy=result(h['enemy']) if h else '—',
+            party=groups.get(uid,0) if human else 0,
             counts=[h['ally'],h['enemy']] if h else []))
     my_fav,my_favs=favorites(my_heroes)
     # 本人单独一行，不进入 rows，避免影响直播源的 5v5 渲染。
     me_row=dict(side='我',name=me['name'] or me['id'],id=me['id'],
         hasTag=me['id'] in lib['tags'],tag=lib['tags'].get(me['id'],'无标签'),fav=my_fav,favs=my_favs,
         hero=hero_attrs.get(me.get('hero') or '',''),
-        ally='本图 · '+rate(my_map),enemy='总计 · '+rate(my_record),counts=[my_map,my_record])
+        ally='本图 · '+rate(my_map),enemy='总计 · '+rate(my_record),counts=[my_map,my_record],
+        party=groups.get(me['id'],0))
     return dict(title=('历史预览' if preview else '本局阵容')+'   ·   '+title+'   ·   '+me['name'],
                 subtitle=('仅当前账号' if current else '合并目录账号')+'   /   全部模式   /   '+me['id']+
                 ('   /   '+preview['date'][:16]+' 之前' if preview else ''),
@@ -222,15 +241,15 @@ class Watcher:
             except subprocess.TimeoutExpired:self.proc.kill()
             self.proc=None
 
-    def show(self,lobby,preview=None,lib=None,replay_intro=False):
+    def show(self,lobby,preview=None,raw=None,lib=None,replay_intro=False):
         if replay_intro or not self.last or self.last[0]!=lobby or bool(self.last[1])!=bool(preview):
             self.opening=str(time.monotonic_ns())
         self.close()
         self.panel=None
-        self.last=(lobby,preview)
+        self.last=(lobby,preview,raw)
         lib=lib or self.library()
         title=self.maps.get(lobby['map'],lobby['map']) or '未知地图'
-        panel=summary(lobby,lib,self.config,title,preview)
+        panel=summary(lobby,lib,self.config,title,preview,parties(raw,lobby['players']) if raw else None)
         panel['shown_at']=time.monotonic()
         panel['opening']=self.opening
         self.panel=panel
@@ -249,7 +268,7 @@ class Watcher:
             if not path.exists():continue
             with path.open('rb') as f:
                 raw=mpyq.MPQArchive(f,listfile=False).read_file('replay.server.battlelobby')
-            self.show(decode(raw),g,lib,replay_intro=True)
+            self.show(decode(raw),g,raw=raw,lib=lib,replay_intro=True)
             return
         raise ValueError('找不到可预览的真人录像')
 
@@ -280,7 +299,7 @@ class Watcher:
         if self.last and self.last[1] is None and self.last[0]==lobby:return
         self.message='正在查询这局的历史战绩'
         self.scan_new()
-        if self.config['enabled']:self.show(lobby)
+        if self.config['enabled']:self.show(lobby,raw=raw)
 
     def run(self):
         while True:

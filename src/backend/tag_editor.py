@@ -66,13 +66,23 @@ class Editor:
             y=row.winfo_y()
             if y<canvas.canvasy(0) or y+row.winfo_height()>canvas.canvasy(canvas.winfo_height()):
                 canvas.yview_moveto(y/max(1,body.winfo_height()))
-        for uid,n,hero,team,*_ in roster:
+        # 组队标记与赛前浮窗一致：★ 为组队成员，⚪ 为散人，同组同色。
+        palette=('#e83ea8','#0f9fd0','#c99a00','#2fae3f','#7b4fd8')
+        def member(row,group):
+            if group is None:return
+            tk.Label(row,text='★' if group else '⚪',bg='white',
+                     fg=palette[(group-1)%len(palette)] if group else '#98a4b8',
+                     font=('Segoe UI Symbol',-s(13 if group else 10),'bold')).place(x=s(42),y=s(11))
+        for p in roster:
+            uid,n,hero,team=p[:4]
+            group=p[5] if len(p)>5 else None
             ally=team==me[3]
             row=tk.Frame(body,bg='white',height=s(46)-1)
             row.pack(fill='x',pady=(0,1))
             color='#087b68' if ally else '#be385a'
             tk.Frame(row,bg=color).place(x=0,y=0,width=s(3),relheight=1)
             label(row,tr('队友') if ally else ('Foe' if LANG=='en' else '对手'),14,color,True).place(x=s(9),y=s(11))
+            member(row,group)
             label(row,n,14,bold=True).place(x=s(59),y=s(2),width=s(211))
             label(row,uid,11,'#63708a').place(x=s(59),y=s(24))
             photo=None
