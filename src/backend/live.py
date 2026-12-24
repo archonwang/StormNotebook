@@ -23,20 +23,15 @@ def decode(raw):
         if not p['id']:p['kind']='Unknown'
     return lobby
 
-def parties(raw,players):
-    """从大厅原始字节里读出组队标记，判定方式与录像导入时一致。"""
+def parties(players):
+    """相同 party 值即同一组队；空值表示散人。"""
     found,ids={},{}
     for p in players:
-        uid=p['id']
-        if not uid:continue
-        name=p['name'].encode()
-        hits=[m.start() for m in re.finditer(re.escape(name),raw) if m.start()>=15 and raw[m.start()-1]==len(name)]
-        if len(hits)!=1:continue
-        j=hits[0]
-        if raw[j-2]&32 and raw[j-10]&16 and raw[j-15:j-13]==b'\x40\x00':
-            key=(p['team'],raw[j-10]>>5,raw[j-9:j-2],raw[j-2]&31)
-            if key not in ids:ids[key]=len(ids)+1
-            found[uid]=ids[key]
+        uid=p['id'];party=p.get('party')
+        if not uid or party is None:continue
+        key=(p['team'],party)
+        if key not in ids:ids[key]=len(ids)+1
+        found[uid]=ids[key]
     return found
 
 def match_id(lobby):
@@ -249,7 +244,7 @@ class Watcher:
         self.last=(lobby,preview,raw)
         lib=lib or self.library()
         title=self.maps.get(lobby['map'],lobby['map']) or '未知地图'
-        panel=summary(lobby,lib,self.config,title,preview,parties(raw,lobby['players']) if raw else None)
+        panel=summary(lobby,lib,self.config,title,preview,parties(lobby['players']))
         panel['shown_at']=time.monotonic()
         panel['opening']=self.opening
         self.panel=panel

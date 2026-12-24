@@ -421,8 +421,8 @@ class Overlay:GameWindow {
                 label(g,328,y+1,132,23,fav[0],white,12.5f);
                 if(fav.Length>1)label(g,328,y+24,132,21,fav[1],soft,12.5f);
             }
-            label(g,470,y,116,47,me?r.ally:(d.english?r.ally.Replace(" games","").Replace(" game",""):r.ally),me?white:(ally?mint:soft),me?12.5f:13,ally&&!me);
-            label(g,592,y,122,47,me?r.enemy:(d.english?r.enemy.Replace(" games","").Replace(" game",""):r.enemy),me?soft:(ally?soft:red),me?12.5f:13,!me&&!ally);
+            label(g,470,y,116,47,r.ally,me?white:(ally?mint:soft),me?12.5f:13,ally&&!me);
+            label(g,592,y,122,47,r.enemy,me?soft:(ally?soft:red),me?12.5f:13,!me&&!ally);
             y+=48;
         }
         label(g,14,y,width-20,30,d.english?

@@ -25,7 +25,7 @@ public class Lobby
             players=g.StormPlayers.Select(p=>new {
                 id=p.ToonHandle?.ToString()??"",name=p.BattleTagName??p.Name,
                 team=(int)p.Team,owner=p.IsReplayOwner,kind=p.PlayerType.ToString(),
-                hero=p.PlayerHero?.HeroAttributeId??""
+                hero=p.PlayerHero?.HeroAttributeId??"",party=p.PartyValue
             }).ToArray()
         }));
     }
