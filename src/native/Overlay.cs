@@ -15,7 +15,7 @@ public class Fav {
 public class Row {
     public string name,tag,fav,ally,enemy,side,hero;
     public bool hasTag;
-    public int party;
+    public int? party;
     public Fav[] favs;
 }
 public class PanelData {
@@ -397,7 +397,9 @@ class Overlay:GameWindow {
             box(g,0,y,width,47,me?"#1c2c4a":(ally?"#193243":"#332439"));
             box(g,0,y,3,47,color);
             label(g,12,y,32,47,me?(d.english?"You":"我"):d.english?(ally?"Ally":"Foe"):r.side,color,13,true);
-            mark(g,46,y,18,47,r.party>0?"★":"⚪",r.party>0?PartyColor(r.party):soft,r.party>0?15f:11f);
+            // 未知和 AI 没有组队结论，保留空白；仅确认单排显示 ⚪。
+            if(r.party.HasValue)
+                mark(g,46,y,18,47,r.party.Value>0?"★":"⚪",r.party.Value>0?PartyColor(r.party.Value):soft,r.party.Value>0?15f:11f);
             label(g,66,y+1,180,23,r.name,white,14,true);
             label(g,66,y+24,180,21,r.tag,!r.hasTag?soft:"#ffda88",13);
             var pick=Hero(Leaderboard(r.hero));

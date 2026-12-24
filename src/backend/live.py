@@ -23,15 +23,26 @@ def decode(raw):
         if not p['id']:p['kind']='Unknown'
     return lobby
 
-def parties(players):
-    """相同 party 值即同一组队；空值表示散人。"""
+def parties(raw,players):
+    """组队返回组号；只有大厅明确标记单排才返回 0；无法判断保留未知。"""
     found,ids={},{}
     for p in players:
         uid=p['id'];party=p.get('party')
-        if not uid or party is None:continue
+        if not uid or not party:continue
         key=(p['team'],party)
         if key not in ids:ids[key]=len(ids)+1
         found[uid]=ids[key]
+    if raw is None:return found
+    # 单排仍需大厅里的明确标记；昵称匹配不唯一或字段缺失时保持未知。
+    for p in players:
+        uid=p['id']
+        if not uid or uid in found or 'party' not in p or p.get('party'):continue
+        name=p['name'].encode()
+        hits=[m.start() for m in re.finditer(re.escape(name),raw) if m.start()>=15 and raw[m.start()-1]==len(name)]
+        if len(hits)==1:
+            j=hits[0]
+            if raw[j-2]&48==32 and raw[j-7:j-5]==b'\x40\x00':
+                found[uid]=0
     return found
 
 def match_id(lobby):
@@ -112,7 +123,7 @@ def summary(lobby,lib,config,title,preview=None,groups=None):
             hasTag=uid in lib['tags'],tag=lib['tags'].get(uid,'无标签') if human else '—',
             fav=fav,favs=favs,hero=hero_attrs.get(p.get('hero') or '','') if human else '',
             ally=result(h['ally']) if h else '—',enemy=result(h['enemy']) if h else '—',
-            party=groups.get(uid,0) if human else 0,
+            party=groups.get(uid) if human else None,
             counts=[h['ally'],h['enemy']] if h else []))
     my_fav,my_favs=favorites(my_heroes)
     # 本人单独一行，不进入 rows，避免影响直播源的 5v5 渲染。
@@ -120,7 +131,7 @@ def summary(lobby,lib,config,title,preview=None,groups=None):
         hasTag=me['id'] in lib['tags'],tag=lib['tags'].get(me['id'],'无标签'),fav=my_fav,favs=my_favs,
         hero=hero_attrs.get(me.get('hero') or '',''),
         ally='本图 · '+rate(my_map),enemy='总计 · '+rate(my_record),counts=[my_map,my_record],
-        party=groups.get(me['id'],0))
+        party=groups.get(me['id']))
     return dict(title=('历史预览' if preview else '本局阵容')+'   ·   '+title+'   ·   '+me['name'],
                 subtitle=('仅当前账号' if current else '合并目录账号')+'   /   全部模式   /   '+me['id']+
                 ('   /   '+preview['date'][:16]+' 之前' if preview else ''),
@@ -244,7 +255,7 @@ class Watcher:
         self.last=(lobby,preview,raw)
         lib=lib or self.library()
         title=self.maps.get(lobby['map'],lobby['map']) or '未知地图'
-        panel=summary(lobby,lib,self.config,title,preview,parties(lobby['players']))
+        panel=summary(lobby,lib,self.config,title,preview,parties(raw,lobby['players']))
         panel['shown_at']=time.monotonic()
         panel['opening']=self.opening
         self.panel=panel

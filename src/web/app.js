@@ -689,7 +689,7 @@ async function liveView(){
     old=now
     $('showLive').disabled=!p
     $('livePanel').innerHTML=!p?("<div class=\"empty\">"+tr("等待新对局，也可以用最近一局测试浮窗。")+"</div>"):'<div class="head"><h2>'+E(p.title)+'</h2><small>'+E(p.subtitle)+'</small></div>'+table([tr("阵营"),tr("战网昵称"),tr("标签"),tr("当前英雄"),tr("常用英雄"),tr("同队 · 我的胜率"),tr("对阵 · 我的胜率")],(p.me?[p.me,...p.rows]:p.rows).map(r=>[
-     '<div style="display:flex;align-items:center;gap:6px"><b class="'+(r.side==='我'?'me':r.side==='队友'?'win':'loss')+'" style="min-width:2.7em">'+tr(r.side)+'</b><span style="display:inline-block;width:16px;text-align:center;font-size:'+(r.party>0?16:12)+'px;line-height:1;color:'+(r.party>0?["#ff6ec7","#5fd4ff","#ffd93d","#7dff8a","#c08bff"][(r.party-1)%5]:'#97a6bf')+'" title="'+(r.party>0?tr("组")+' '+r.party:tr("散人"))+'">'+(r.party>0?'★':'⚪')+'</span></div>',E(r.name)+'<br><small>'+E(r.id)+'</small>','<div class="path" style="max-width:240px">'+E(r.tag)+'</div>',heroTarget(r.hero),heroFavs(r.favs,r.fav),E(r.ally),E(r.enemy)]))
+     '<div style="display:flex;align-items:center;gap:6px"><b class="'+(r.side==='我'?'me':r.side==='队友'?'win':'loss')+'" style="min-width:2.7em">'+tr(r.side)+'</b>'+(r.party==null?'':'<span style="display:inline-block;width:16px;text-align:center;font-size:'+(r.party>0?16:12)+'px;line-height:1;color:'+(r.party>0?["#ff6ec7","#5fd4ff","#ffd93d","#7dff8a","#c08bff"][(r.party-1)%5]:'#97a6bf')+'" title="'+(r.party>0?tr("组")+' '+r.party:tr("散人"))+'">'+(r.party>0?'★':'⚪')+'</span>')+'</div>',E(r.name)+'<br><small>'+E(r.id)+'</small>','<div class="path" style="max-width:240px">'+E(r.tag)+'</div>',heroTarget(r.hero),heroFavs(r.favs,r.fav),E(r.ally),E(r.enemy)]))
    }
   }catch(e){target.textContent=tr("请关闭旧版运行窗口，重新启动小本本。")}
   setTimeout(update,1000)
