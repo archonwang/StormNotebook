@@ -319,8 +319,8 @@ class Overlay:GameWindow {
         Bitmap image;
         if(heroImages.TryGetValue(key,out image))return image;
         try{
-            // 只用随包素材：target 与网页共用别名，micro 作为兜底。
-            string path=AssetPath("target",TargetSlug(slug))??AssetPath("micro",slug);
+            // 常用英雄与网页、直播源共用随包 micro 素材。
+            string path=AssetPath("micro",slug);
             image=path!=null?new Bitmap(path):null;
         }catch(Exception){
             image=null;
@@ -334,11 +334,7 @@ class Overlay:GameWindow {
         if(slug=="nexus2")return "nexushunter";
         return slug;
     }
-    static string TargetSlug(string slug){
-        if(slug=="amazon")return "d2amazonf";
-        if(slug=="nexushunter")return "nexus2";
-        return slug;
-    }
+
     void box(Graphics g,int x,int y,int w,int h,string color){
         using(var b=new SolidBrush(ColorTranslator.FromHtml(color)))g.FillRectangle(b,S(x),S(y),S(x+w)-S(x),S(y+h)-S(y));
     }

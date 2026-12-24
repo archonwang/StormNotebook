@@ -187,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
             with closing(db()) as c:rev=version(c)
             return self.send(dict(revision=rev,enabled=post.enabled,message=post.message,busy=status.get('busy',False)))
         if self.path=='/health':return self.send('storm-notebook')
-        hero_asset=re.fullmatch(r'/heroes/(micro|leaderboard|target)/([a-z0-9]+)\.png',self.path.split('?',1)[0])
+        hero_asset=re.fullmatch(r'/heroes/(micro|leaderboard)/([a-z0-9]+)\.png',self.path.split('?',1)[0])
         if hero_asset:
             path=BASE/'assets/heroes'/hero_asset[1]/(hero_asset[2]+'.png')
             if not path.is_file():return self.send_error(404)

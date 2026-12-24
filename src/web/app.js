@@ -34,11 +34,10 @@ function heroIcon(hero,variant){
  return '<img class="heroImg '+variant+'" src="/heroes/'+variant+'/'+slug+'.png'+heroVer+'" alt="'+E(hero)+'" title="'+E(hero)+'" loading="lazy">'
 }
 function leaderboardSlug(slug){return slug==='d2amazonf'?'amazon':slug==='nexus2'?'nexushunter':slug}
-function targetSlug(slug){return slug==='amazon'?'d2amazonf':slug==='nexushunter'?'nexus2':slug}
 function heroFavs(favs,fallback){
  if(!favs?.length)return E(fallback||'—').replace('\n','<br>')
  return '<span class="favHeroes">'+favs.map(f=>(f.slug?
-  '<img class="heroImg square" src="/heroes/target/'+targetSlug(f.slug)+'.png'+heroVer+'" alt="" loading="lazy">':
+  '<img class="heroImg square" src="/heroes/micro/'+f.slug+'.png'+heroVer+'" alt="" loading="lazy">':
   heroIcon(f.name,'leaderboard'))+'<small>×'+f.count+'</small>').join('')+'</span>'
 }
 function heroTarget(slug){

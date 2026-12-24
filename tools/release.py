@@ -38,7 +38,8 @@ PROGRAM = {
     **{n: 'src/resources/'+n for n in ('heroes.json', 'en.json', 'releases.json', 'hero-portraits.json', 'hero-attributes.json')},
 }
 NOTICES = ['licenses/' + name + '.txt' for name in (
-    'numpy', 'LightGBM', 'heroprotocol', 'six', 'mpyq', 'HeroesDecode', 'Heroes.MpqTool', 'Heroes.StormReplayParser')]
+    'numpy', 'LightGBM', 'heroprotocol', 'six', 'mpyq', 'HeroesDecode', 'Heroes.MpqTool', 'Heroes.StormReplayParser',
+    'heroes-images')]
 COMMON = ['LICENSE', 'THIRD_PARTY.md', 'CHANGELOG.md', '启动风暴小本本.cmd', 'Start Storm Notebook.cmd', 'docs/使用指南.md', 'docs/User-Guide.md', *NOTICES]
 # Only reviewed captures made with fictional data can enter the source archive.
 PREVIEWS = {
