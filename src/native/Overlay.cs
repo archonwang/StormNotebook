@@ -274,10 +274,6 @@ class Overlay:GameWindow {
         }
         return null;
     }
-    // 优先使用本机素材目录，缺失时回退到随程序发布的副本。
-    static readonly string[] targetDirs={
-        @"D:\My Documents\GitHub\heroes-images\heroesimages\heroportraits"
-    };
     System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
     const int width=726;
     const string white="#f1f4ff",soft="#b5c3dd",mint="#78ecd0",red="#ff9bac";
@@ -322,21 +318,10 @@ class Overlay:GameWindow {
         string key="t:"+slug;
         Bitmap image;
         if(heroImages.TryGetValue(key,out image))return image;
-        image=null;
-        string name=TargetSlug(slug);
         try{
-            foreach(var dir in targetDirs){
-                foreach(var stem in new[]{"ui_targetportrait_hero_"+name,"ui_targetportrait_hero_"+slug}){
-                    string path=Path.Combine(dir,stem+".png");
-                    if(File.Exists(path)){image=new Bitmap(path);break;}
-                }
-                if(image!=null)break;
-            }
-            if(image==null){
-                // 随包素材直接以 slug 命名；旧版开发素材仍用目标头像前缀。
-                string path=AssetPath("target",name)??AssetPath("target","ui_targetportrait_hero_"+name);
-                if(path!=null)image=new Bitmap(path);
-            }
+            // 只用随包素材：target 与网页共用别名，micro 作为兜底。
+            string path=AssetPath("target",TargetSlug(slug))??AssetPath("micro",slug);
+            image=path!=null?new Bitmap(path):null;
         }catch(Exception){
             image=null;
         }
