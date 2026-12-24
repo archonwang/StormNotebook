@@ -323,13 +323,18 @@ class Overlay:GameWindow {
         Bitmap image;
         if(heroImages.TryGetValue(key,out image))return image;
         image=null;
+        string name=TargetSlug(slug);
         try{
             foreach(var dir in targetDirs){
-                string path=Path.Combine(dir,"ui_targetportrait_hero_"+slug+".png");
-                if(File.Exists(path)){image=new Bitmap(path);break;}
+                foreach(var stem in new[]{"ui_targetportrait_hero_"+name,"ui_targetportrait_hero_"+slug}){
+                    string path=Path.Combine(dir,stem+".png");
+                    if(File.Exists(path)){image=new Bitmap(path);break;}
+                }
+                if(image!=null)break;
             }
             if(image==null){
-                string path=AssetPath("target","ui_targetportrait_hero_"+slug);
+                // 随包素材直接以 slug 命名；旧版开发素材仍用目标头像前缀。
+                string path=AssetPath("target",name)??AssetPath("target","ui_targetportrait_hero_"+name);
                 if(path!=null)image=new Bitmap(path);
             }
         }catch(Exception){
@@ -338,10 +343,15 @@ class Overlay:GameWindow {
         heroImages[key]=image;
         return image;
     }
-    // 少数英雄的 TargetPortrait 与常用英雄图文件名不同，这里做别名映射。
+    // 少数英雄的 Leaderboard 与 TargetPortrait 文件名不同，这里做别名映射。
     static string Leaderboard(string slug){
         if(slug=="d2amazonf")return "amazon";
         if(slug=="nexus2")return "nexushunter";
+        return slug;
+    }
+    static string TargetSlug(string slug){
+        if(slug=="amazon")return "d2amazonf";
+        if(slug=="nexushunter")return "nexus2";
         return slug;
     }
     void box(Graphics g,int x,int y,int w,int h,string color){
