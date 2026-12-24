@@ -428,6 +428,19 @@ class PartyStateTest(unittest.TestCase):
         raw = self.block("1-Hero-1-1", True) + self.block("1-Hero-1-2", True)
         self.assertEqual(live.parties(raw, players), {})
 
+    def test_same_party_value_on_different_teams_stays_separate(self):
+        players = [self.player("1-Hero-1-1", team=0, party=7),
+                   self.player("1-Hero-1-2", team=1, party=7)]
+        groups = live.parties(None, players)
+        self.assertNotEqual(groups["1-Hero-1-1"], groups["1-Hero-1-2"])
+
+    def test_without_raw_party_is_known_but_solo_is_unknown(self):
+        players = [self.player("1-Hero-1-1", party=8),
+                   self.player("1-Hero-1-2", party=None)]
+        groups = live.parties(None, players)
+        self.assertGreater(groups["1-Hero-1-1"], 0)
+        self.assertNotIn("1-Hero-1-2", groups)
+
 
 if __name__ == "__main__":
     unittest.main()

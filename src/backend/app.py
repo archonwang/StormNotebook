@@ -3,7 +3,7 @@ from project_paths import BASE, CODE, OBS, WEB, RESOURCES
 from contextlib import closing
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import socket,threading,webbrowser,subprocess
+import re,socket,threading,webbrowser,subprocess
 import updater
 import migration
 from situation import service as situation
@@ -19,6 +19,7 @@ from i18n import heroes, maps
 portraits=json.loads((RESOURCES/'hero-portraits.json').read_text(encoding='utf8'))
 modes={50001:'快速比赛',50021:'人机合作',50031:'乱斗活动',50041:'试玩',50051:'非排名征召',50061:'英雄联赛',50071:'团队联赛',50091:'风暴联赛',50101:'乱斗 ARAM'}
 modes[-1]='非匹配对局'
+HERO_ASSET=re.compile(r'/heroes/(micro|leaderboard)/([a-z0-9]+)\.png')
 def library():
     games={};errors=[];total=0
     with closing(db()) as c:
@@ -187,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             with closing(db()) as c:rev=version(c)
             return self.send(dict(revision=rev,enabled=post.enabled,message=post.message,busy=status.get('busy',False)))
         if self.path=='/health':return self.send('storm-notebook')
-        hero_asset=re.fullmatch(r'/heroes/(micro|leaderboard)/([a-z0-9]+)\.png',self.path.split('?',1)[0])
+        hero_asset=HERO_ASSET.fullmatch(self.path.split('?',1)[0])
         if hero_asset:
             path=BASE/'assets/heroes'/hero_asset[1]/(hero_asset[2]+'.png')
             if not path.is_file():return self.send_error(404)
