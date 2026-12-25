@@ -393,9 +393,14 @@ class Overlay:GameWindow {
                 foreach(var item in r.favs){
                     if(item==null)continue;
                     var image=Target(item.slug);
-                    if(image==null)continue;
-                    g.DrawImage(image,S(heroX),S(y+7),S(32),S(32));
-                    label(g,heroX+32,y+7,36,32,"×"+item.count,soft,11);
+                    if(image!=null){
+                        g.DrawImage(image,S(heroX),S(y+7),S(32),S(32));
+                        label(g,heroX+32,y+7,36,32,"×"+item.count,soft,11);
+                    }else{
+                        // 缺图时只回退这一位英雄，名字和出场数都要留在原位。
+                        label(g,heroX,y+1,64,23,item.name,white,12.5f);
+                        label(g,heroX,y+24,64,21,"×"+item.count,soft,11);
+                    }
                     heroX+=68;
                     drawn=true;
                 }

@@ -159,11 +159,13 @@ def display_panel(panel):
                          fav=favorites(r['fav']),favs=fav_items(r.get('favs') or []),
                          ally=record(r['ally']),enemy=record(r['enemy'])))
     p=panel['personal']
-    personal=dict(fav=favorites(p['fav']),mapRecord=record(p['mapRecord']),overall=record(p['overall']))
+    personal=dict(fav=favorites(p['fav']),favs=fav_items(p.get('favs') or []),
+                  mapRecord=record(p['mapRecord']),overall=record(p['overall']))
     me=None
     if panel.get('me'):
         r=panel['me']
         me=dict(r,fav=favorites(r['fav']),favs=fav_items(r.get('favs') or []),
+                tag=r['tag'] if r.get('hasTag') else 'No tags',
                 ally=r['ally'].replace('本图',i18n.EN.get('本图','Map')),
                 enemy=r['enemy'].replace('总计',i18n.EN.get('总计','Overall')))
     title='Preview' if panel['preview'] else 'Lineup'

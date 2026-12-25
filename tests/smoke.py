@@ -92,7 +92,8 @@ def check():
         reader.set_replay_folder(str(original))
         with contextlib.closing(reader.db()) as connection:
             assert reader.configured(connection)
-            assert reader.replay_folder(connection) == original
+            # set_replay_folder stores the resolved path, so compare canonically.
+            assert reader.replay_folder(connection) == original.resolve()
             assert connection.execute('SELECT count(*) FROM tags').fetchone()[0] == 0
         reader.scan()
         assert reader.status['total'] == 0 and not reader.status['error']

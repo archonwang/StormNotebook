@@ -1,6 +1,8 @@
 """Regression coverage for bundled hero assets, native helpers and attribution."""
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -73,6 +75,35 @@ class AssetTests(unittest.TestCase):
         binary = (ROOT / 'vendor/HeroesDecode/tools/net10.0/any/Lobby.dll').read_bytes()
         for symbol in (b'get_hero', b'get_party'):
             self.assertIn(symbol, binary)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows native renderer')
+    def test_overlay_keeps_each_missing_favorite(self):
+        """一位常用英雄缺图时，不能连带丢掉另一位英雄的名字和出场数。"""
+        abathur = dict(name='Abathur', slug='abathur', count=3)
+        missing = dict(name='Unknown Hero', slug='missinghero', count=2)
+
+        def render(favs):
+            with tempfile.TemporaryDirectory() as folder:
+                out = Path(folder) / 'panel.bmp'
+                panel = dict(title='Lineup', subtitle='All accounts', english=True, me=None, seconds=0,
+                             rows=[dict(side='队友', name='Demo', tag='No tags', hasTag=False, fav='—',
+                                        favs=favs, hero='', ally='—', enemy='—', party=None)])
+                subprocess.run([ROOT / 'vendor/Overlay.exe', out], input=json.dumps(panel).encode() + b'\n',
+                               check=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
+                return out.read_bytes()
+
+        one = render([abathur])
+        # 缺图的那一位分别排在第一、第二位，两种情况都要画出名字和出场数。
+        for slot in (0, 1):
+            with self.subTest(missing_slot=slot):
+                favs = [abathur, abathur]
+                favs[slot] = missing
+                changed = lambda **fields: render([dict(missing, **fields) if n == slot else item
+                                                   for n, item in enumerate(favs)])
+                panel = render(favs)
+                self.assertNotEqual(panel, one, '缺图英雄被跳过，另一位也被挤掉')
+                self.assertNotEqual(panel, changed(count=9), '出场数丢失')
+                self.assertNotEqual(panel, changed(name='Another Hero'), '名字丢失')
 
     def test_asset_source_and_license_are_traceable(self):
         third = (ROOT / 'THIRD_PARTY.md').read_text(encoding='utf8')
